@@ -20,8 +20,11 @@ SAST(정적 분석)와 SCA(의존성 취약점 분석) 도구가 낸 결과(SARI
 
 - SAST/SCA 도구는 결과를 많이 낸다. 같은 문제를 여러 도구가 다른 ID로 보고하고(도구 간 중복), 같은 문제가 커밋마다 다시 보고되고(시점 간 중복), 상당수는 오탐이다. 운영 팀의 실제 비용은 탐지보다 **트리아지**에서 발생한다.
 - 표준은 있다. SARIF 2.1.0은 결과 매칭을 위한 `fingerprints`(§3.27.16), `partialFingerprints`(§3.27.17), `baselineState`(§3.27.24), `suppressions`(§3.27.23), `rank`(§3.27.25)를 정의하고, 규범 부록 Appendix B에서 결과 관리 시스템의 지문 구성 방법을 권고한다 ✅. OSV는 `aliases`/`upstream`/`related`로 취약점 ID 간 관계를 정의한다 ✅. 그러나 **이 필드들을 이용한 트리아지 방법의 품질을 공개적으로, 재현 가능하게 비교하는 기준**은 부족하다. ⚠️ 미확인: 체계적 문헌 조사 전이다(§3.4, v0.1 과제).
-- LLM으로 SAST 오탐을 줄이려는 연구가 2024~2026년에 늘었다(§3.4) ✅(arXiv 초록). 연구마다 데이터셋, 도구, 지표가 달라 서로 비교하기 어렵다. **"오탐을 줄이다가 진짜 취약점을 얼마나 버렸는가"**(TP 손실)를 같은 비중으로 보고하는지는 논문마다 확인이 필요하다 ⚠️(본문 미확인).
-- 공개 벤치마크는 정답 누출과 오염에 취약하다. OWASP Benchmark Java 소스에는 `@WebServlet(value = "/pathtraver-00/BenchmarkTest00001")`처럼 **범주(=CWE)가 코드 안에 직접 들어 있다** ✅. Juliet에는 `bad()`/`good()` 함수명, `FLAW`/`FIX` 주석 같은 단서가 있는 것으로 알려져 있다 ⚠️. Juliet에서 F1 > 99%를 보고한 연구도 있다(arXiv 2411.03079 초록 ✅). 같은 분야(actionable warning 식별)에서 **데이터 누출과 중복이 성능을 과대평가하게 만든 사례**도 보고되어 있다(Kang, Aw, Lo, ICSE 2022 ✅ 초록). 단서, 오염, 분할 누수를 통제하지 않은 평가는 믿기 어렵다.
+- LLM으로 SAST 오탐을 줄이려는 연구가 2024~2026년에 늘었다(§3.4) ✅(arXiv 초록). 연구마다 데이터셋, 도구, 지표가 달라 서로 비교하기 어렵다. **"오탐을 줄이다가 진짜 취약점을 얼마나 버렸는가"**(TP 손실)는 논문마다 다르게 다룬다 ✅(본문 확인, §3.4).
+  - 2506.16899는 TP 손실 0을 1차 기준으로 둔다.
+  - 2601.18844는 머리 수치로 FP 94~98% 제거를 내세우지만, 같은 설정에서 실제 버그의 12~25%를 버린다.
+  - 2510.02534는 양성 클래스 해석이 본문 안에서 엇갈린다.
+- 공개 벤치마크는 정답 누출과 오염에 취약하다. OWASP Benchmark Java 소스에는 `@WebServlet(value = "/pathtraver-00/BenchmarkTest00001")`처럼 **범주(=CWE)가 코드 안에 직접 들어 있다** ✅. Juliet에는 `bad()`/`good()` 함수명과 `FLAW`/`FIX` 주석이 있고, 머리 주석에 CWE와 BadSource/GoodSink까지 적혀 있다 ✅(원본 확인, §4.1). Juliet에서 F1 > 99%를 보고한 연구도 있다(arXiv 2411.03079 초록 ✅). 같은 분야(actionable warning 식별)에서 **데이터 누출과 중복이 성능을 과대평가하게 만든 사례**도 보고되어 있다(Kang, Aw, Lo, ICSE 2022 ✅ 초록). 단서, 오염, 분할 누수를 통제하지 않은 평가는 믿기 어렵다.
 
 ## 2. 연구 질문 (Research Questions)
 
@@ -107,14 +110,19 @@ SAST(정적 분석)와 SCA(의존성 취약점 분석) 도구가 낸 결과(SARI
 | 데이터셋 | CVEfixes v1.0.8 | 수정 커밋 기반 취약점 데이터. 2024-07-23까지의 CVE. 코드 MIT, 데이터 CC BY 4.0 | ✅ (README) |
 | 데이터셋 | GitHub Advisory Database | OSV 형식, CC-BY-4.0, `github-reviewed`/`unreviewed` 구분 | ✅ |
 | 도구 | Microsoft SARIF SDK / Multitool | MIT. `docs/multitool-usage.md`에 따르면 `match-results-forward`가 "Match Results run over run to identify New, Absent, and Unchanged Results"를 한다 → 시점 간 dedup 외부 기준선(`dd-sarif-sdk`). 매칭 알고리즘 내부(어떤 속성을 어떤 순서로 비교하는지)는 문서에 없다 🔶 → v0.2에 고정 픽스처로 동작을 관찰하고 소스를 읽어 기록 | ✅(라이선스, 기능) / 🔶(알고리즘) |
-| 선행 연구 | Chen et al., "Utilizing Precise and Complete Code Context to Guide LLM in Automatic False Positive Mitigation" (arXiv 2411.03079, 2024-11) | LLM4FPM 프레임워크 제안. 확장 코드 속성 그래프 슬라이싱. 초록에 Juliet F1 > 99% | ✅ (초록) |
-| 선행 연구 | Iranmanesh et al., "ZeroFalse: Improving Precision in Static Analysis with LLMs" (arXiv 2510.02534, 2025-10) | 분석기 출력 + 흐름 추적 + CWE 지식을 LLM에 제공. 초록에 OWASP Java Benchmark F1 0.912 | ✅ (초록) |
-| 선행 연구 | Wagner et al., "Towards Effective Complementary Security Analysis using Large Language Models" (arXiv 2506.16899, 2025-06) | OWASP Benchmark v1.2 + 실제 프로젝트. TP를 잃지 않고 FP를 얼마나 줄이는지 평가 | ✅ (초록) |
-| 선행 연구 | Du et al., "Reducing False Positives in Static Bug Detection with LLMs: An Empirical Study in Industry" (arXiv 2601.18844, 2026-01) | 산업 데이터(경보 433건). 비공개 데이터라 재현 대상 아님 | ✅ (초록) |
-| 선행 연구 | Kang, Aw, Lo, "Detecting False Alarms from Automatic Static Analysis Tools: How Far are We?" (arXiv 2202.05982, ICSE 2022) | actionable warning 연구에서 데이터 누출·중복 때문에 결과가 과대평가되었음을 보임 → 본 설계의 분할·누수 통제 근거(§5.6) | ✅ (초록) |
-| 선행 연구 | LLM4SA 등 초기 연구, 기타 actionable warning ML 연구 | 체계 조사 필요 | ⚠️ 미확인 |
+| 선행 연구 | Chen et al., "Utilizing Precise and Complete Code Context to Guide LLM in Automatic False Positive Mitigation" (arXiv 2411.03079 v2, 2025-05) | LLM4FPM. Juliet C/C++ 1.3 7개 CWE의 경보 7,194건, D2A, 실제 C/C++ 8개 프로젝트. Cppcheck·Infer·CSA, qwen2.5-32b, 5회 다수결. **TP 손실은 Table III 원시 수치로 계산할 수 있다**: TP 6,072 / FN 22, 즉 실제 버그의 약 0.36%를 기각. 실제 프로젝트는 표본 50건이고 실제 버그 기각은 평가하지 않았다. Juliet의 `bad`/`good` 이름 단서를 지웠다는 서술이 없다 | ✅ (본문) |
+| 선행 연구 | Iranmanesh et al., "ZeroFalse: Improving Precision in Static Analysis with LLMs" (arXiv 2510.02534, 2025-10) | OWASP Benchmark Java(버전 미기재, CodeQL이 낸 1,974건) + 자체 OpenVuln(경보 58건). CodeQL만 사용, 10개 모델, temperature 0. **양성 클래스 해석이 본문 안에서 엇갈린다.** §4.1은 양성 = 실제 취약점으로 정의하지만, §4.2·§4.5·§5는 recall과 precision을 반대로 해석한다. 그래서 TP 손실로 인용할 수 없다. 단서 "중화"를 언급하지만 절차가 없다 | ✅ (본문) |
+| 선행 연구 | Wagner et al., "Towards Effective Complementary Security Analysis using Large Language Models" (arXiv 2506.16899 v2, 2025-07) | OWASP Benchmark v1.2 + SpotBugs/FindSecBugs(2,015건, 결과 단위 무작위 80/20 분할). **"conservative analysis"(TPR 100%)를 1차 기준으로 둔다.** 예: GPT-4o는 test FP 128건 중 80건을 FN 0으로 걸렀다. 단, FN 0이 되는 임계값을 **test 분할에서 골랐고**, 분할이 템플릿 그룹 단위가 아니다 | ✅ (본문) |
+| 선행 연구 | Du et al., "Reducing False Positives in Static Bug Detection with LLMs: An Empirical Study in Industry" (arXiv 2601.18844, 2026-01) | Tencent 비공개 데이터, 경보 433건(FP 328 / 실제 105). 4개 모델, LLM4PFA 등. 머리 수치는 FP 94~98% 제거이지만 **같은 설정의 실제 버그 recall은 0.75~0.88**이다. 즉 실제 버그의 12~25%를 버린다. 비공개 데이터라 재현 대상이 아니다 | ✅ (본문) |
+| 선행 연구 | Kang, Aw, Lo, "Detecting False Alarms from Automatic Static Analysis Tools: How Far are We?" (arXiv 2202.05982, ICSE 2022) | FindBugs 경보, Java 9개 프로젝트, SVM 등(LLM 아님). **정답 레이블이 특징으로 누출되었고, train과 test가 중복된다**(test 15,695건이 중복 제거 후 2,615건). 이를 고치면 평균 F1이 0.88에서 0.38로 떨어진다 → 본 설계의 분할·누수 통제 근거(§5.6) | ✅ (본문) |
+| 선행 연구 | Wen et al., "Automatically Inspecting Thousands of Static Bug Warnings with Large Language Model: How Far Are We?" (ACM TKDD 18(7), 2024, DOI 10.1145/3653718, 통칭 LLM4SA) | arXiv판은 찾지 못했다. 1저자 사이트의 출판사 PDF로 읽었다. Juliet C/C++(SARD 112) 6,904건 포함, 총 9,547건. Cppcheck·CSA·Infer, gpt-3.5-turbo-16k와 Llama-2-70b. "unknown"을 보수적으로 오답(실제 버그면 FN)으로 세고 recall을 보고한다. 표는 FP+FN을 합쳐 보고한다. 누출 위협은 "significant concern이 아니다"라고 판단했다 | 🔶 (PDF 텍스트를 직접 추출해서 읽었기 때문에 표 일부가 깨졌다. "없다"는 판단은 약하다) |
 
-> 위 논문의 수치와 실험 조건은 원문 본문을 읽기 전에는 결과 비교에 인용하지 않는다. v0.1에서 `docs/related-work.md`에 정리한다.
+> 본문을 읽고 확인한 공통점(2026-11-29)은 세 가지다.
+> 1. TP 손실을 따로 보고하거나 원시 수치로 계산할 수 있는 연구는 2411.03079, 2506.16899, 2601.18844, LLM4SA다. 머리 수치(FP 제거율)만 보면 손실이 가려진다(2601.18844).
+> 2. Juliet이나 OWASP Benchmark를 쓴 연구 중 이름·주석 단서를 지운 절차를 적은 연구는 없었다.
+> 3. 임계값이나 분할을 test에서 정하거나 결과 단위로 나눈 사례가 있다.
+>
+> 이 세 가지가 본 설계의 TPLR 동시 보고(§6.1), 단서 정제(§5.6), 그룹 분할, 사전 등록(§2.1)의 근거다. 수치는 **조건이 다른 참고값**으로만 인용하고, 본 벤치마크 결과와 직접 비교하지 않는다. 세부 표는 v0.1에서 `docs/related-work.md`에 정리한다. 기타 actionable warning ML 연구의 체계 조사는 v0.1 범위다 ⚠️.
 
 ## 4. 데이터셋, 대상과 라이선스
 
@@ -887,7 +895,8 @@ appsec-triage-bench/
 | OpenVEX spec / CSAF | CC0-1.0 / OASIS IPR(Non-Assertion Mode) | ✅ |
 | juice-shop / NodeGoat / DVWA / WebGoat | MIT / Apache-2.0 / GPL-3.0 / **GPL-2.0-or-later**(LICENSE.txt SPDX) | ✅ |
 | 선행 연구 5편 | 제목, 저자, 공개일, 초록 요지(§3.4) | ✅ (v1, arXiv API) |
-| 선행 연구 본문의 실험 조건·TP 손실 보고 여부 | 읽지 않음 | ⚠️ |
+| 선행 연구 본문의 실험 조건·TP 손실 보고 여부 | 5편은 arXiv HTML 본문으로 확인(§3.4). 핵심 수치 2개(2411.03079 Table III, 2506.16899 "80 out of 128")는 원문 텍스트와 다시 대조. LLM4SA(TKDD 2024)는 출판사 PDF 텍스트 추출로 읽음 | ✅ (5편) / 🔶 (LLM4SA) |
+| 기타 actionable warning ML 연구의 체계 조사 | 하지 않음 | ⚠️ v0.1 `docs/related-work.md` |
 | 도구별 SARIF 출력 여부와 지문·codeFlows 채움 | 기본 브랜치의 SARIF 출력 코드로 확인(§4.3 채움표). SpotBugs·Bandit·Trivy 지문 없음, OSV-Scanner·Grype·Dependency-Check는 `partialFingerprints` 있음, codeFlows·rank는 모두 없음, pip-audit는 SARIF 없음 | ✅ (소스 기준. 고정 버전 실제 출력은 v0.1에 재확인) |
 | tree-sitter·scikit-learn 등 라이브러리 라이선스 | tree-sitter·py-tree-sitter·tree-sitter-java/python·polars·duckdb MIT, numpy·scipy·scikit-learn BSD-3-Clause | ✅ (보강) |
 | LLM 단가 | `claude-sonnet-5-5` $2/$10, `claude-opus-5-5` $4/$20, Batch 50% 할인(Anthropic pricing). `gpt-6.2-sol` $2/$10, `gpt-6.2-astra` $8/$40, 272K 입력 초과 시 입력 2배·출력 1.5배(OpenAI pricing·모델 페이지). `gemini-4-argon` $2/$10 → 2026-12-01부터 $4/$20, 출력에 thinking 토큰 포함(AI Studio pricing). 모두 $/MTok | ✅ (보강, 조회일 2026-11-29. v0.3에 재조회) |
