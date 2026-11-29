@@ -255,7 +255,15 @@ SCA  FP        : OSV ranges/versions 재평가 + DB 시점 정렬       (오라�
 5. **로컬 층 도구**(CodeQL, Opengrep 규칙): 결과, SARIF, 점수를 공개하지 않는다. 어댑터와 실행 절차만 배포한다. Semgrep 레지스트리 규칙은 v0.x에서 쓰지 않는다.
 6. **LGPL/GPL 도구**(SpotBugs, FindSecBugs, Cppcheck, Flawfinder, Semgrep/Opengrep 엔진): 수정 없이 별도 프로세스로 실행하고, 링크하지 않는다. **도구가 든 컨테이너 이미지를 배포하지 않는다.** Dockerfile만 배포한다. 배포 정책을 바꾸게 되면 LGPL/GPL 고지와 소스 제공 의무를 따르는 절차를 먼저 만든다.
 7. **자체 작성 규칙(선택)**: Opengrep용 자체 규칙(MIT)을 쓰게 되면 공개 CWE 설명과 공개 문서만 보고 작성한다. 작성 시점 해시를 기록하고, 결과는 "자체 규칙" 층으로 분리 보고한다. 작성자가 이미 Benchmark를 알고 있다는 편향을 한계로 명시한다(§12).
-8. **LLM 출력**: 응답 캐시를 공개할 때 제공자 약관상 출력 공개 조건을 확인해야 한다 ⚠️. 응답에 대상 코드(GPL 등)가 인용되었을 수 있으므로 공개 전에 코드 인용 여부를 검사한다.
+8. **LLM 출력**: 대표 제공자 3곳의 약관에서 출력 소유 조항을 원문으로 확인했다 ✅(2026-11-29).
+   - Anthropic Commercial Terms(2025-06-17 시행) §B: "Customer ... owns its Outputs".
+   - OpenAI Services Agreement(2026-01-01 시행) §4.1: "Customer ... owns all Output". 이 계약에 편입된 Sharing & Publication Policy는 공개할 때 AI의 역할을 분명히 밝히라고 요구한다.
+   - Gemini API Additional Terms(2026-03-23 시행): "Google won't claim ownership over that content". 공개 전 신중한 판단을 요구한다.
+   - 따라서 응답 캐시를 공개할 때는 다음을 지킨다.
+     - 모델 출력임을 파일 머리와 README에 표시한다.
+     - Google 검색 그라운딩은 쓰지 않는다(그라운딩 결과에는 별도 제한이 있다).
+     - 공개 시점에 약관을 다시 확인하고 조회일을 기록한다.
+   - 응답에 대상 코드(GPL 등)가 인용되었을 수 있으므로, 공개 전에 코드 인용 여부를 검사한다.
 9. `NOTICE`와 `third_party/LICENSES/`(v0.1)에 위 내용을 모은다.
 
 ## 5. 정답/평가 데이터 구성
@@ -562,7 +570,29 @@ ctx = { code_view: sanitized|perturbed|original (read-only), allowed_context: no
 | 호출당 출력 토큰 | ~0.3k ⚠️ | 가정 |
 | 총 입력 토큰 | 약 2.5억(72,000 호출) ~ 3.3억(96,000 호출) 토큰 규모 ⚠️ | 위 가정의 곱(방법 평균 ~3.4k 토큰) |
 | T1 `dd-llm-pair` | 후보 쌍 수 × 모델 × k. 블로킹 후 쌍 수를 v0.2에 측정해 추가 | — |
-| 금액 | **총 토큰 × 측정일 공개 단가**로 계산해 실행 구성에 상한을 적는다. 단가는 모델 선정(v0.3) 때 확인한다 ⚠️ | 단가 미확인 |
+| 금액 | 아래 **"비용 추정(추정치)"** 표. 계산식은 호출당 입력/출력 토큰 가정 × 호출 수 × 공식 단가다. 실행 구성의 비용 상한은 이 표의 상단값으로 둔다 | 공식 가격 페이지(조회일 2026-11-29) |
+
+**비용 추정 (추정치, 조회일 2026-11-29)**
+
+> 이 표는 **추정치**다. 토큰 수(호출당 입력 ~3.4k, 출력 ~0.3k)는 위의 가정 값이고 측정값이 아니다. 단가는 조회일의 공식 가격 페이지 값이며 바뀔 수 있다. **v0.1 dev 파일럿에서 모델별 토큰 수(각 제공자의 토큰 계산 기능으로 측정)를 재고, v0.3 모델 선정 때 그날 단가로 다시 계산해 이 표를 갱신한다.** 갱신 전에는 이 값을 예산 확정에 쓰지 않는다.
+
+매트릭스의 "모델 4" 중 상용 API 3개를 제공자마다 하나씩 대표로 골랐다. 네 번째는 오픈 가중치 모델로, 비용 대신 GPU 시간을 기록한다. 모델당 호출 수는 전체의 1/4이다.
+- 호출: 18,000(낮은 값) ~ 24,000(높은 값)
+- 입력 토큰: 61.2M ~ 81.6M
+- 출력 토큰: 5.4M ~ 7.2M
+
+| 모델 ID (공식 표기) | 입력 $/MTok | 출력 $/MTok | 표준 가격 추정 (낮음 ~ 높음) | Batch 50% 할인 시 | 출처 |
+|---|---|---|---|---|---|
+| `claude-sonnet-5-5` (Anthropic) | 2 | 10 | $176 ~ $235 | $88 ~ $118 | platform.claude.com/docs/en/about-claude/pricing ("50 percent discount on both input and output tokens") |
+| `gpt-6.2-sol` (OpenAI) | 2 | 10 | $176 ~ $235 | $88 ~ $118 | developers.openai.com/api/docs/pricing (272K 입력 토큰 이하 구간. 초과하면 입력 2배·출력 1.5배이나 이 설계의 호출은 해당 없음) |
+| `gemini-4-argon` (Google) | **4** | **20** | $353 ~ $470 | $176 ~ $235 | aistudio.google.com/docs/pricing. 2026-11-30까지는 $2/$10이고 **2026-12-01부터 $4/$20**이다. 실행은 그 뒤이므로 인상 후 값을 쓴다. 출력 단가에 thinking 토큰이 포함된다 |
+| **3개 합계** | | | **$706 ~ $941** | **$353 ~ $471** | |
+
+민감도(같은 표본, 3개 합계):
+- **출력 토큰 5배**(호출당 ~1.5k, 추론·thinking 토큰이 출력으로 과금되는 경우): 표준 약 $1,570 ~ $2,093.
+- **토크나이저 차이**: Anthropic 문서에 따르면 Claude 4.7 이후 모델은 같은 텍스트에 약 30% 더 많은 토큰을 낸다 ✅. 토큰 가정은 모델별로 측정해야 한다. Claude 행만 30% 늘리면 표준 합계는 약 $759 ~ $1,011이다.
+- **상위 모델로 바꿀 때**(참고): `claude-opus-5-5`($4/$20)는 모델당 $353 ~ $470, `gpt-6.2-astra`($8/$40)는 모델당 $706 ~ $941이다.
+- 이 합계는 T3 LLM 방법만 계산한 것이다. T1 `dd-llm-pair`, 암기 탐침, `fp-llm-agent`(v0.6 이후)는 v0.2 이후 쌍 수와 에이전트 단계 수를 측정해 추가한다.
 
 - 실행 구성 파일에 **비용 상한**과 **호출 수 상한**을 두고, 넘으면 층화 표본을 줄인다(범주별 최소 n 유지). 실제 표본 크기를 결과에 적는다.
 - 오픈 가중치 모델은 토큰 비용 대신 GPU 시간을 기록한다.
@@ -860,7 +890,10 @@ appsec-triage-bench/
 | 선행 연구 본문의 실험 조건·TP 손실 보고 여부 | 읽지 않음 | ⚠️ |
 | 도구별 SARIF 출력 여부와 지문·codeFlows 채움 | 기본 브랜치의 SARIF 출력 코드로 확인(§4.3 채움표). SpotBugs·Bandit·Trivy 지문 없음, OSV-Scanner·Grype·Dependency-Check는 `partialFingerprints` 있음, codeFlows·rank는 모두 없음, pip-audit는 SARIF 없음 | ✅ (소스 기준. 고정 버전 실제 출력은 v0.1에 재확인) |
 | tree-sitter·scikit-learn 등 라이브러리 라이선스 | tree-sitter·py-tree-sitter·tree-sitter-java/python·polars·duckdb MIT, numpy·scipy·scikit-learn BSD-3-Clause | ✅ (보강) |
-| LLM 제공자 출력 공개 조건, 단가, 학습 컷오프 | 모델 선정 시 확인 | ⚠️ |
+| LLM 단가 | `claude-sonnet-5-5` $2/$10, `claude-opus-5-5` $4/$20, Batch 50% 할인(Anthropic pricing). `gpt-6.2-sol` $2/$10, `gpt-6.2-astra` $8/$40, 272K 입력 초과 시 입력 2배·출력 1.5배(OpenAI pricing·모델 페이지). `gemini-4-argon` $2/$10 → 2026-12-01부터 $4/$20, 출력에 thinking 토큰 포함(AI Studio pricing). 모두 $/MTok | ✅ (보강, 조회일 2026-11-29. v0.3에 재조회) |
+| LLM 학습 컷오프 | Claude Sonnet/Opus 5.5: reliable knowledge·training data 모두 2026-06(models overview). `gpt-6.2-sol`: 2026-06-01 knowledge cutoff(모델 페이지) | ✅ (보강) |
+| Gemini 학습 컷오프 | models 페이지와 `gemini-4-argon` 모델 페이지에 표시 없음 | ⚠️ 공시 없음. §5.5 규칙대로 공개일을 상한으로 쓰고, v0.3 모델 선정 때 다시 확인 |
+| LLM 출력 소유·공개 조건 | Anthropic Commercial Terms §B "owns its Outputs", OpenAI Services Agreement §4.1 "owns all Output" + Sharing & Publication Policy(AI 역할 공개), Gemini API Additional Terms "won't claim ownership" | ✅ (보강, 원문 텍스트) |
 | OSF 등록 조건 | 약관(2026-11-15 갱신, `CenterForOpenScience/cos.io` TERMS_OF_USE.md)과 도움말: 계정 무료, embargo 최대 4년, 등록은 삭제 불가·철회만 가능(메타데이터 잔존), Projects는 2026-11-16부터 비활성화되고 사전 등록은 Registrations로 | ✅ (보강) |
 | Benchmark 정답 CSV 유래 레이블 배포, GPL 코드 위치 정보 배포 | 법적 해석 필요 | ⚖️ |
 | CodeQL을 로컬 사본·Juliet에 자동 실행하는 것이 학술 연구 조항에 드는지, CodeQL 결과 공개 | 법적 해석 필요 | ⚖️ |
