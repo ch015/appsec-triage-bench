@@ -1,6 +1,6 @@
 # appsec-triage-bench 설계 문서 (DESIGN.md)
 
-- 상태: **초안 v1 (코드 없음)**. 독립 검토(REVIEW.md) 반영본. 처리 내역은 REVIEW-RESPONSE.md
+- 상태: **초안 v1 (코드 없음)**. 독립 검토 반영본. 
 - 작성일: 2026-11-29 (v0), 개정 2026-11-29 (v1)
 - 라이선스: MIT (본 저장소의 코드와 문서. 외부 데이터, 규칙, 도구는 각자의 라이선스와 약관을 따른다. §4 참조)
 
@@ -560,7 +560,6 @@ ctx = { code_view: sanitized|perturbed|original (read-only), allowed_context: no
 ```
 appsec-triage-bench/
 ├── DESIGN.md  README.md  LICENSE  NOTICE  CONTRIBUTING.md  SECURITY.md  CITATION.cff
-├── REVIEW.md  REVIEW-RESPONSE.md        # 설계 검토 기록
 ├── pyproject.toml  uv.lock
 ├── .github/workflows/                   # 결정론 CI(고정 SARIF 픽스처만), 린트, 단위 테스트
 ├── docker/

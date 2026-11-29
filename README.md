@@ -1,6 +1,6 @@
 # appsec-triage-bench
 
-> **상태: 설계 단계 (코드 없음).** 설계는 [DESIGN.md](DESIGN.md)에 있다. 설계 검토 기록은 [REVIEW.md](REVIEW.md)와 [REVIEW-RESPONSE.md](REVIEW-RESPONSE.md)에 있다. 아래 사용법은 계획이며 아직 동작하지 않는다.
+> **상태: 설계 단계 (코드 없음).** 설계는 [DESIGN.md](DESIGN.md)에 있다. 독립 설계 검토를 반영했다(검토 기록은 저장소 밖에 별도 보관). 아래 사용법은 계획이며 아직 동작하지 않는다.
 
 SAST와 SCA 결과의 **중복 제거, 우선순위, 오탐 판정** 방법을 공개 OSS와 공개 데이터셋으로 비교하는 재현 가능한 벤치마크.
 
