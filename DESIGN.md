@@ -38,7 +38,12 @@ SAST(정적 분석)와 SCA(의존성 취약점 분석) 도구가 낸 결과(SARI
 **사전 등록 절차**
 
 1. 가설, 1차 지표, 판정 규칙, 분석 계획을 `prereg/hypotheses-vX.md`에 적는다.
-2. **test 세트를 처음 평가하기 전에** 그 파일의 SHA-256을 서명된 git 태그(`prereg-vX`)로 고정한다. 저장소를 공개한 뒤에는 OSF 등록을 병행한다 ⚠️(OSF 이용 조건 미확인).
+2. **test 세트를 처음 평가하기 전에** 그 파일의 SHA-256을 서명된 git 태그(`prereg-vX`)로 고정한다. 저장소를 공개한 뒤에는 OSF **Registrations**에도 등록한다. OSF 조건은 이용 약관(2026-11-15 갱신)과 도움말로 확인했다 ✅.
+   - 계정은 무료다. 등록에 따로 요금이 있다는 문구는 없었다.
+   - 등록은 최대 4년까지 비공개(embargo)로 둘 수 있다. 공개한 등록은 다시 비공개로 돌릴 수 없다.
+   - 등록은 삭제할 수 없고 철회(withdraw)만 된다. 철회해도 기본 메타데이터와 철회 사유가 남는다.
+   - OSF "Projects"는 2026-11-16부터 비활성화된다. 약관은 사전 등록에 Registrations 워크플로를 쓰라고 한다.
+   - 그래서 사전 등록은 git 태그(1차)와 OSF Registration(공개 후)의 두 곳에 남긴다. 확증 가설의 test 평가는 git 태그를 고정한 뒤에만 하고, 보고서에는 태그 시각과 OSF 등록 시각을 함께 적는다.
 3. 보고서의 모든 결과는 **확증적(confirmatory, 사전 등록)** 또는 **탐색적(exploratory)**으로 표시한다. 사전 등록 이후 바꾼 분석은 탐색적이다.
 
 **가설** (판정 기준의 기본값: α = 0.05, 95% CI는 §6.5의 클러스터 부트스트랩, 다중 비교는 Holm 보정. 동등성은 TOST)
@@ -92,7 +97,7 @@ SAST(정적 분석)와 SCA(의존성 취약점 분석) 도구가 낸 결과(SARI
 |---|---|---|---|
 | 표준 | SARIF 2.1.0 Plus Errata 01 | OASIS Standard incorporating Approved Errata, 2023-08-28. 기반 문서 OASIS Standard 2020-03-27. Appendix B (Normative) "Use of fingerprints by result management systems": 지문에 도구 이름, 규칙 ID, 분석 대상 파일 경로를 쓰라고 권고(SHOULD)하고, 절대 라인 번호는 쓰지 말라고 권고(SHOULD NOT)한다 | ✅ (원문) |
 | 표준 | OSV Schema | 1.9.2 (2026-10-13). `aliases`는 대칭·전이로 "should be considered", `upstream`은 전이·비대칭, `related`는 대칭·비전이 | ✅ (원문, 스키마 JSON) |
-| 표준 | CVSS v4.0 | 명세 문서 "Document Version: 1.2" ✅. 최초 공개 2023-11-01, v1.2 2024-06-18 🔶(버전 이력 행은 요약으로만 읽음) | ✅/🔶 |
+| 표준 | CVSS v4.0 | 명세 문서 "Document Version: 1.2". Version History: 2023-11-01 v1.0 Initial Publication, 2023-11-09 v1.1, 2024-06-18 v1.2 | ✅ (보강, 원문 HTML) |
 | 표준 | EPSS | 작성일 최신 **EPSS v5 (v2026.06.15)**, 2026-06-15부터 게시. 이전 v4 (v2025.03.14), 2025-03-17부터. 무료, 등록 불필요, 출판·제품에 쓸 때 출처 표시 요청. 과거 일자 점수는 2021-04-14부터 제공 | ✅ (FIRST 원문) |
 | 표준 | CISA KEV | CC0 1.0 (`cisagov/kev-data`). EPSS FAQ에 따르면 공개 CVE의 약 0.5% | ✅ |
 | 표준 | CWE | **CWE 5.0 / Schema 8.0, 2026-10-28 발표.** 같은 날 Schema 7.x 사용자를 위한 병행 릴리스 **CWE 4.21** 발표 | ✅ (MITRE 뉴스 원문) |
@@ -123,7 +128,7 @@ SAST(정적 분석)와 SCA(의존성 취약점 분석) 도구가 낸 결과(SARI
 | Juliet C/C++ 1.3 | NIST SARD test suite **#112** (NSA Center for Assured Software, 2017-10-01) | 17 USC 105에 따라 미국 내 저작권 비대상, 해외 권리는 CC0 1.0 | ✅ | 64,099 케이스, 118 CWE. `bad`/`good` 변형 | v0.2~0.3 (CWE 부분집합) |
 | Juliet Java 1.3 | NIST SARD test suite **#111** (NSA CAS, 2017-10-01) | 위와 같음 | ✅ | 28,881 케이스, 112 CWE | v0.3 (CWE 부분집합) |
 | (사용 안 함) Juliet Java 1.3 with extra support | SARD #109 (Paul E. Black, 2017-11-02) | 페이지에 라이선스 문구 없음 | ✅ (문구 없음 확인) | 28,881 케이스 | **쓰지 않는다.** 라이선스 문구가 있는 #111을 쓴다. "extra support"의 내용은 페이지에 설명이 없다 |
-| CVEfixes | `secureIT-project/CVEfixes` v1.0.8 (2024-07-30), Zenodo DOI 10.5281/zenodo.4476563 | 코드 MIT ✅, 데이터 CC BY 4.0 ✅(README 배지). 수집된 원 저장소 코드는 각 저장소 라이선스 ⚖️ | ✅ | 수정 커밋의 변경 메서드·파일 | v0.4 실제 OSS 약한 정답(§5.3). **컷오프 이전 세트로만 쓴다**(§5.7) |
+| CVEfixes | `secureIT-project/CVEfixes` v1.0.8 (2024-07-30), Zenodo DOI 10.5281/zenodo.4476563 | 코드 MIT ✅, 데이터 CC BY 4.0 ✅(README 배지, Zenodo 데이터 레코드 10.5281/zenodo.13118970 v1.0.8의 `license: cc-by-4.0`. 코드 레코드 10.5281/zenodo.13138703은 `mit-license`). 수집된 원 저장소 코드는 각 저장소 라이선스 ⚖️ | ✅ | 수정 커밋의 변경 메서드·파일 | v0.4 실제 OSS 약한 정답(§5.3). **컷오프 이전 세트로만 쓴다**(§5.7) |
 | Post-cutoff 세트 | GHSA `github-reviewed` 중 평가 모델 학습 컷오프 이후 공개되고 `references[].type = FIX`(OSV enum ✅) 커밋이 있는 권고 | GHSA CC-BY-4.0 + 각 저장소 라이선스 | ✅/⚠️ | CVEfixes와 같은 방식 | v0.5 오염 대조군(§5.7) |
 | 신규 작성 테스트 케이스 | 본 프로젝트가 평가 직전에 새로 작성 | MIT | — | 작성자가 지정 | v0.5 소량(범주당 ~10) 오염 대조군. 평가 후 공개 |
 
@@ -147,7 +152,7 @@ SAST(정적 분석)와 SCA(의존성 취약점 분석) 도구가 낸 결과(SARI
 | 항목 | 출처 | 라이선스/약관 | 확인 | 용도 |
 |---|---|---|---|---|
 | GitHub Advisory Database | `github/advisory-database` | CC-BY-4.0, OSV 형식 | ✅ | 취약점 정의, 영향 범위, alias. **v0.3 1차 취약점 출처** |
-| OSV.dev 집계 데이터 | `google/osv.dev`(코드 Apache-2.0) | 코드 ✅. 집계 데이터는 원천 DB마다 라이선스가 다를 수 있음 | ⚠️ | 생태계 확장 시(출처별 확인 후) |
+| OSV.dev 집계 데이터 | `google/osv.dev`(코드 Apache-2.0) | 원천별 라이선스는 `google.github.io/osv.dev/data/`에 공시되어 있다 ✅. GitHub Advisory·PyPA·Go·OSS-Fuzz·PSF·Android·Red Hat은 CC-BY 4.0. RustSec은 CC0 1.0이지만 GHSA에서 가져온 내용은 CC-BY 4.0(`rustsec/advisory-db` LICENSE). Ubuntu·Alpine 변환은 **CC-BY-SA 4.0**. Chainguard/Wolfi는 **CC-BY-NC-ND 4.0**. Debian·NVD 변환은 라이선스 표시 없음 | ✅ | 생태계 확장 시. **CC-BY 4.0과 CC0만 쓴다.** CC-BY-SA, CC-BY-NC-ND, 표시 없는 원천은 쓰지 않는다 |
 | CISA KEV | `cisagov/kev-data` | CC0 1.0 | ✅ | 우선순위 정답("실제 악용됨")의 대리 지표 |
 | EPSS | FIRST / Empirical Security. 과거 점수 `empiricalsec/epss_scores` | 무료, 등록 불필요, 출처 표시 요청 ✅. `empiricalsec/epss_scores` 저장소에는 LICENSE 파일이 없음(GitHub API `license: null`) ✅ | ✅ | 우선순위 기준선과 입력 특징 |
 | CVSS | 권고에 포함된 벡터 | — | — | 기준선 |
@@ -183,7 +188,7 @@ SCA 대상 프로젝트 선정 원칙(v0.3에서 확정): (1) OSI 승인 라이�
 | Trivy (+trivy-db) | `aquasecurity/trivy`, `aquasecurity/trivy-db` | Apache-2.0 | ✅ | v0.76.2 (2026-11-05) | 공개 | SCA |
 | Grype (+grype-db, Syft) | `anchore/grype`, `anchore/grype-db`, `anchore/syft` | Apache-2.0 | ✅ | Grype v0.122.1 (2026-11-18), Syft v1.57.2 (2026-11-16) | 공개 | SCA |
 | OWASP Dependency-Check | `dependency-check/DependencyCheck` (구 `jeremylong/DependencyCheck`는 archived) | Apache-2.0 | ✅ | v13.0.0 (2026-08-03) | 공개 | SCA(CPE 기반 → 오탐 다양성) |
-| pip-audit | `pypa/pip-audit` | Apache-2.0 | ✅ | v2.10.1 (2026-06-10) | 공개 | SCA(PyPI) |
+| pip-audit | `pypa/pip-audit` | Apache-2.0 | ✅ | v2.10.1 (2026-06-10) | 공개(탐색적) | SCA(PyPI). SARIF·오프라인 모드가 없어 확증 판정에서 뺀다(§9.1) |
 | SARIF SDK | `microsoft/sarif-sdk` | MIT | ✅ | v5.8.0 (2026-10-14) | 공개 | SARIF 검증, 시점 간 매칭 외부 기준선 후보 |
 
 **CodeQL 약관 해석 (v0 문서의 오류 정정)**
@@ -348,7 +353,7 @@ v0 설계는 "같은 테스트 케이스 + 같은 범주"를 정답으로 썼다
   - rel(f) = 1 if T 이후 관측 창 W(기본 6개월, 사전 등록에서 확정) 안에 KEV에 새로 등재됨, else 0. T 이전에 이미 KEV에 있던 취약점은 대상에서 뺀다.
   - 입력 특징(CVSS, EPSS, 권고 메타데이터)은 T 시점 스냅샷만 쓴다. EPSS는 과거 일자 점수를 받을 수 있다 ✅(2021-04-14부터).
   - **EPSS 모델 버전 경계**: EPSS는 모델 버전이 바뀌는 날 점수가 불연속으로 바뀐다 ✅. T와 관측 창은 한 모델 버전(작성일 기준 v5, 2026-06-15 시작) 안에 두고, 모델 버전을 결과에 기록한다.
-  - **기대 양성 수 사전 추정**: 공개 CVE 중 KEV는 약 0.5%다 ✅. 연간 KEV 신규 등재 수는 수백 건 규모로 알려져 있다 ⚠️(일반 지식, v0.5 착수 시 `kev-data` 이력으로 실측). 그중 GHSA reviewed 권고와 겹치는 비율을 실측해 W 안의 기대 양성 수를 계산한다. §6.5의 최소 양성 수(기본 30)에 못 미치면 W를 늘리거나 H5를 판정 보류로 둔다.
+  - **기대 양성 수 사전 추정**: 공개 CVE 중 KEV는 약 0.5%다 ✅. 연간 KEV 신규 등재 수는 CISA 공식 JSON 피드(catalogVersion 2026.11.27, 총 1,808건)의 `dateAdded`로 셌다 ✅. 2022년 555건, 2023년 187건, 2024년 186건, 2025년 245건, 2026년(11-27까지) 324건이다. 2021년 311건은 카탈로그를 처음 만들 때 한꺼번에 넣은 것이 포함되어 있어 추정에서 뺀다. 따라서 W = 6개월이면 KEV 신규 등재는 약 90~160건으로 본다. 그중 GHSA reviewed 권고(오픈 소스 패키지)와 겹치는 비율은 아직 모른다 ⚠️. v0.5 착수 시 GHSA 스냅샷과 CVE로 조인해 실측하고, 그 값으로 W 안의 기대 양성 수를 계산한다. §6.5의 최소 양성 수(기본 30)에 못 미치면 W를 늘리거나 H5를 판정 보류로 둔다.
 - KEV는 "악용 확인" 목록이라 누락이 많다(관측 편향). "KEV 재현율 대리 지표"로만 해석한다(§12).
 
 ### 5.6 누출 통제와 데이터 분할
@@ -642,7 +647,17 @@ appsec-triage-bench/
 | 대상 코드 | 저장소 커밋 SHA + 파일별 SHA-256. 검증 실패 시 중단 |
 | 정제·섭동·합성 | 규칙 파일 해시 + 시드. 변형 기록(원본 위치 ↔ 변형 위치)을 산출물로 저장 |
 | 분석 도구 | Dockerfile 해시 + 베이스 이미지 digest + 도구 버전 + 규칙/쿼리 팩 버전 + 실행 인자. 이미지는 배포하지 않으므로 사용자 빌드 결과의 digest를 매니페스트에 기록 |
-| **SCA 도구 취약점 DB** | 도구별 DB 스냅샷 파일의 SHA-256과 생성 시각(trivy-db, grype-db, OSV-Scanner 오프라인 DB, Dependency-Check 데이터 디렉터리). **스캔은 오프라인 모드로만 한다** ⚠️(도구별 오프라인 옵션은 v0.3에 확인). GHSA 오라클 스냅샷과 같은 날짜(±1일)에 받은 DB를 쓰고, 날짜 차이를 매니페스트에 기록 |
+| **SCA 도구 취약점 DB** | 도구별 DB 스냅샷 파일의 SHA-256과 생성 시각(trivy-db, grype-db, OSV-Scanner 오프라인 DB, Dependency-Check 데이터 디렉터리). **스캔은 오프라인 모드로만 한다.** GHSA 오라클 스냅샷과 같은 날짜(±1일)에 받은 DB를 쓰고, 날짜 차이를 매니페스트에 기록. 도구별 옵션은 아래 표(✅, 2026-11-29 공식 문서·소스) |
+
+**SCA 도구별 오프라인 실행 방법**
+
+| 도구 | 스냅샷 받기 | 오프라인 스캔 | 주의 |
+|---|---|---|---|
+| Trivy | `--download-db-only`, `--download-java-db-only`. DB 위치는 `--cache-dir`(기본 사용자 캐시 디렉터리의 `trivy/`, `db/` 아래 `trivy.db`, `metadata.json`) | `--skip-db-update --skip-java-db-update --skip-check-update --offline-scan`. 버전 확인과 원격 측정을 모두 막으려면 `--skip-version-check --disable-telemetry`를 함께 쓴다("using only one of them is not sufficient") | 문서 제목은 "Connectivity and Network considerations"다. 기본 동작은 인터넷 연결을 전제로 한다 |
+| Grype | `grype db import FILE`. URL의 `checksum` 매개변수로 다이제스트를 검증할 수 있다 | `GRYPE_DB_AUTO_UPDATE=false`, `GRYPE_DB_VALIDATE_AGE=false`(기본 최대 나이 120시간이라 과거 스냅샷은 이 설정이 필요), `GRYPE_DB_CACHE_DIR` | 별도 air-gap 안내 페이지는 찾지 못했다(설정 문서와 소스로 확인) |
+| OSV-Scanner | `--offline-vulnerabilities --download-offline-databases`. 생태계별 `all.zip`(`osv-vulnerabilities.storage.googleapis.com/<ECOSYSTEM>/all.zip`). 위치는 `OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY` | `--offline`. 소스상 `offline-vulnerabilities=true`, `no-resolve=true`를 함께 켠다. 문서: "No network connection is required" | 커밋 단위 스캔은 오프라인에서 지원하지 않는다. `--offline-vulnerabilities`만 쓰면 전이 의존성 해석이 네트워크를 쓸 수 있다 |
+| Dependency-Check | 갱신 실행 한 번으로 데이터 디렉터리를 만든다. NVD API 2.0(`services.nvd.nist.gov/rest/json/cves/2.0`)을 쓴다. 9.0.0부터 데이터 피드 대신 API를 쓴다 | `--noupdate`(NVD, hosted suppressions, RetireJS 갱신 중단). `--retireJsForceUpdate`, `--hostedSuppressionsForceUpdate`는 쓰지 않는다. OSS Index는 자격 증명이 없으면 자동으로 꺼진다 | "offline mode"라는 이름의 절은 없다. 위 조합으로 오프라인 동작을 구성하고, v0.3에서 네트워크를 차단한 컨테이너로 실제 동작을 검증한다 |
+| pip-audit | — | **오프라인 모드 없음.** 취약점 서비스는 `pypi`(기본), `osv`, `esms`이고 모두 원격 API다 | 스냅샷 날짜에만 실행하고 실행 시각을 기록한다. 오프라인 DB가 없어 재현할 수 없으므로 pip-audit 결과는 **탐색적**으로만 쓰고 확증 판정에 넣지 않는다 |
 | 표준 | SARIF 2.1.0 Errata 01 JSON 스키마 파일 해시, OSV 스키마 버전(1.9.2 ✅), CWE 버전(4.21 또는 5.0), CVSS v4.0 명세 문서 버전(1.2 ✅) |
 | 취약점 데이터 | GHSA 저장소 커밋 SHA, KEV 스냅샷 날짜와 파일 해시, EPSS 점수 날짜와 모델 버전 |
 | Python 의존성 | `uv.lock` |
@@ -654,9 +669,10 @@ appsec-triage-bench/
 | 서비스 | 쓰는 단계 | 장애 시 동작 |
 |---|---|---|
 | GitHub(코드, GHSA, KEV) | fetch | 재시도 후 중단. 이미 받은 스냅샷은 해시 검증만으로 재사용 |
-| EPSS 과거 점수 저장소 / API | fetch(T2) | 재시도 후 중단. 날짜 지정 파일만 쓰고, 현재 점수로 대체하지 않음 |
+| EPSS 과거 점수 저장소 / API | fetch(T2) | 1차는 `empiricalsec/epss_scores`의 날짜별 파일, 2차는 API `date=YYYY-MM-DD` ✅. 재시도 후 중단. 날짜 지정 값만 쓰고, 현재 점수로 대체하지 않음 |
 | SCA 도구 DB 배포처 | DB 스냅샷 받기 | 스냅샷을 받은 뒤에는 스캔이 오프라인이므로 영향 없음 |
-| NVD API (Dependency-Check) | DB 갱신 | Dependency-Check는 NVD 데이터를 쓰는 것으로 알려져 있다 ⚠️(API 키 필요 여부 등 세부 미확인). 갱신은 스냅샷 시점에만 하고, 실패하면 Dependency-Check를 해당 실행에서 뺀 뒤 매니페스트에 기록 |
+| NVD API (Dependency-Check) | DB 갱신 | Dependency-Check 9.0.0+는 NVD API를 쓴다 ✅. API 키는 필수가 아니지만 README가 "**highly** encouraged"라고 권고한다. 키가 없으면 갱신이 "extremely slow"하고, 키 하나로 여러 빌드를 돌리면 403 제한에 걸릴 수 있다 ✅. 키는 사용자가 직접 발급해 환경 변수로 넣고 매니페스트에는 기록하지 않는다. 갱신은 스냅샷 시점에만 하고, 실패하면 Dependency-Check를 해당 실행에서 뺀 뒤 매니페스트에 기록 |
+| PyPI JSON API / OSV API (pip-audit) | scan | pip-audit는 오프라인 모드가 없다 ✅. 실패하면 pip-audit를 해당 실행에서 뺀다(탐색적 도구라 확증 결과에 영향 없음) |
 | LLM API | triage | 지수 백오프 재시도. 최종 실패는 Parse Failure와 따로 "API failure"로 기록하고 `keep`으로 처리. 실패율 > 1%면 실행을 무효로 표시 |
 
 ### 9.3 실행 매니페스트
@@ -811,18 +827,18 @@ appsec-triage-bench/
 | SARD #109 | "Juliet Java 1.3 with extra support", Paul E. Black, 2017-11-02, 라이선스 문구 없음 | ✅ (v1) → 사용 안 함 |
 | Juliet 단서 형식 | #111·#112 zip 원본(§4.1): 머리 주석(`TEMPLATE GENERATED TESTCASE FILE`, `Template File:`, `@description`의 CWE·BadSource·GoodSink, `Flow Variant:`), 함수명 `bad`/`good`/`goodG2B`/`goodB2G`, 주석 `FLAW`/`POTENTIAL FLAW`/`FIX`/`INCIDENTAL`, C/C++의 `OMITBAD`/`OMITGOOD`/`INCLUDEMAIN`. Java 템플릿 175종, Java에는 Ant `build.xml` | ✅ (보강) |
 | CVEfixes | 코드 MIT, 데이터 CC BY 4.0(README 배지), v1.0.8(2024-07-30), 2024-07-23까지 CVE | ✅ |
-| CVEfixes Zenodo 레코드의 라이선스 필드 | 확인하지 않음 | ⚠️ |
+| CVEfixes Zenodo 레코드의 라이선스 필드 | Zenodo API: 데이터 레코드 13118970(v1.0.8, 2024-07-28) `cc-by-4.0`, 코드 레코드 13138703(v1.0.8) `mit-license` | ✅ (보강) |
 | GitHub Advisory Database | CC-BY-4.0, OSV 형식, `advisories/{github-reviewed,unreviewed}` | ✅ |
-| OSV.dev 집계 데이터 라이선스 | 원천별 상이 가능성 | ⚠️ |
+| OSV.dev 집계 데이터 라이선스 | `google.github.io/osv.dev/data/`의 원천별 공시(§4.2). CC-BY 4.0 다수, RustSec CC0(+GHSA 유래분 CC-BY 4.0), Ubuntu·Alpine CC-BY-SA 4.0, Chainguard/Wolfi CC-BY-NC-ND 4.0, Debian·NVD 변환은 표시 없음. GHSA·PyPA LICENSE 원문 CC-BY-4.0 | ✅ (보강) |
 | CISA KEV | CC0 1.0 | ✅ |
 | KEV 비율 | EPSS FAQ "roughly 0.5% of published CVEs" | ✅ (v1) |
-| 연간 KEV 신규 등재 수 | 일반 지식 | ⚠️ |
+| 연간 KEV 신규 등재 수 | CISA JSON 피드(catalogVersion 2026.11.27, 1,808건) `dateAdded` 집계: 2021 311(초기 일괄 포함), 2022 555, 2023 187, 2024 186, 2025 245, 2026(11-27까지) 324. 라이선스 CC0 1.0(`cisa.gov/.../licenses/kev/license.txt`) | ✅ (보강). GHSA reviewed와의 겹침 비율은 ⚠️ v0.5 실측 |
 | EPSS 버전 | v1(2021-04-14), v2 v2022.01.01(2022-02-04), v3 v2023.03.01(2023-03-07), v4 v2025.03.14(2025-03-17), **v5 v2026.06.15(2026-06-15)** | ✅ (v1, FIRST Data 페이지) |
 | EPSS 이용 조건 | 무료, 등록 불필요, 출판·제품 사용 시 출처 표시 요청 | ✅ (v1, FAQ) |
-| EPSS 과거 점수·API | 2021-04-14부터 `empiricalsec/epss_scores`, API에서 과거 날짜 지정 가능(매개변수 이름 미확인) | ✅ / ⚠️(매개변수) |
+| EPSS 과거 점수·API | 2021-04-14부터 `empiricalsec/epss_scores`. API 문서는 `api.first.org/epss/`(엔드포인트 `api.first.org/data/v1/epss`, BETA 표시). 과거 날짜 매개변수는 `date=YYYY-MM-DD`(2021-04-14부터), 30일 시계열은 `scope=time-series`. 예: `?cve=CVE-2021-40438&date=2022-02-28` | ✅ (보강) |
 | `empiricalsec/epss_scores` 라이선스 | LICENSE 파일 없음(API `license: null`) | ✅ (v1) |
 | EPSS 모델 경계 불연속, 데이터 파트너 | 버전 시작일에 점수 이동. 파트너에 VulnCheck KEV 포함, 점수 생성은 Empirical Security, 학습 데이터는 재배포 금지 계약 | ✅ (v1) |
-| CVSS v4.0 | 명세 문서 Version 1.2 ✅. 2023-11-01 최초 공개, 2024-06-18 v1.2 🔶(버전 이력 행은 요약으로 읽음) | ✅/🔶 |
+| CVSS v4.0 | 명세 문서 Version 1.2. Version History 표: 2023-11-01 v1.0, 2023-11-09 v1.1, 2024-06-18 v1.2 | ✅ (보강, 원문 HTML 텍스트) |
 | CWE | 5.0 / Schema 8.0, 2026-10-28. 병행 릴리스 4.21(같은 날, Schema 7.x용) | ✅ (v1, MITRE 뉴스 원문) |
 | CodeQL CLI 약관 | 학술 연구·시연·OSI 쿼리 테스트 허용. Open Source Codebase 분석 허용, 자동화·CI·CD 중 DB 생성은 GitHub.com 호스팅 코드베이스만. 그 밖의 자동화 DB 생성, 비 OSS 사용, 소프트웨어 공유·배포·호스팅 제공 금지. 최신 v2.27.6 | ✅ (v1 재독) |
 | github/codeql (쿼리) | MIT | ✅ |
@@ -834,8 +850,8 @@ appsec-triage-bench/
 | PMD | `LICENSE` 원문: InfoEther BSD 계열(DARPA 지원 고지 조항 포함) + Apache-2.0 본문. 7.30.0(2026-11-27) | ✅ (보강) |
 | OSV-Scanner / Trivy / Grype / Syft / pip-audit | Apache-2.0. v2.7.1 / v0.76.2 / v0.122.1 / v1.57.2 / v2.10.1 | ✅ |
 | trivy-db / grype-db | Apache-2.0 | ✅ (v1) |
-| SCA 도구 오프라인 모드 옵션 | 확인하지 않음 | ⚠️ |
-| Dependency-Check | `dependency-check/DependencyCheck`, Apache-2.0, v13.0.0. NVD API 의존 세부는 미확인 | ✅ / ⚠️ |
+| SCA 도구 오프라인 모드 옵션 | Trivy `--skip-db-update` 등과 `--offline-scan`, Grype `GRYPE_DB_AUTO_UPDATE`/`GRYPE_DB_VALIDATE_AGE`/`grype db import`, OSV-Scanner `--offline`, Dependency-Check `--noupdate`, pip-audit 오프라인 모드 없음(§9.1 표) | ✅ (보강, 공식 문서·소스). 네트워크 차단 컨테이너에서 실제 동작은 v0.3에 검증 |
+| Dependency-Check | `dependency-check/DependencyCheck`, Apache-2.0, v13.0.0. 9.0.0+는 NVD API 2.0을 쓰고, API 키는 필수가 아니지만 강하게 권고(키가 없으면 갱신이 매우 느림) | ✅ (보강) |
 | Microsoft SARIF SDK | MIT, v5.8.0. `match-results-forward`가 실행 간 결과를 New/Absent/Unchanged로 매칭(`docs/multitool-usage.md`). 매칭 알고리즘 세부는 문서에 없음 | ✅ / 🔶(알고리즘, v0.2 관찰) |
 | CycloneDX 명세 | Apache-2.0, 1.7.2 | ✅ |
 | OpenVEX spec / CSAF | CC0-1.0 / OASIS IPR(Non-Assertion Mode) | ✅ |
@@ -845,7 +861,7 @@ appsec-triage-bench/
 | 도구별 SARIF 출력 여부와 지문·codeFlows 채움 | 기본 브랜치의 SARIF 출력 코드로 확인(§4.3 채움표). SpotBugs·Bandit·Trivy 지문 없음, OSV-Scanner·Grype·Dependency-Check는 `partialFingerprints` 있음, codeFlows·rank는 모두 없음, pip-audit는 SARIF 없음 | ✅ (소스 기준. 고정 버전 실제 출력은 v0.1에 재확인) |
 | tree-sitter·scikit-learn 등 라이브러리 라이선스 | tree-sitter·py-tree-sitter·tree-sitter-java/python·polars·duckdb MIT, numpy·scipy·scikit-learn BSD-3-Clause | ✅ (보강) |
 | LLM 제공자 출력 공개 조건, 단가, 학습 컷오프 | 모델 선정 시 확인 | ⚠️ |
-| OSF 등록 조건 | 확인하지 않음 | ⚠️ |
+| OSF 등록 조건 | 약관(2026-11-15 갱신, `CenterForOpenScience/cos.io` TERMS_OF_USE.md)과 도움말: 계정 무료, embargo 최대 4년, 등록은 삭제 불가·철회만 가능(메타데이터 잔존), Projects는 2026-11-16부터 비활성화되고 사전 등록은 Registrations로 | ✅ (보강) |
 | Benchmark 정답 CSV 유래 레이블 배포, GPL 코드 위치 정보 배포 | 법적 해석 필요 | ⚖️ |
 | CodeQL을 로컬 사본·Juliet에 자동 실행하는 것이 학술 연구 조항에 드는지, CodeQL 결과 공개 | 법적 해석 필요 | ⚖️ |
 | Semgrep 규칙의 공개 연구 사용, Opengrep 규칙(Commons Clause) 결과 공개 | 법적 해석 필요 | ⚖️ |
