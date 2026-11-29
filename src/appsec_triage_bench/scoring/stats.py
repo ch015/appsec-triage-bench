@@ -87,15 +87,21 @@ def paired_bootstrap_diff(a: list[dict[str, int]], b: list[dict[str, int]], fn: 
 
 def paired_permutation(a: list[dict[str, int]], b: list[dict[str, int]], fn: MetricFn, *,
                        iterations: int, seed: int) -> dict[str, Any]:
-    """Two-sided test of fn(A) = fn(B) by swapping the two methods' counts per cluster."""
+    """Two-sided test of fn(A) = fn(B) by swapping the two methods' counts per cluster.
+
+    Permutations where the metric is undefined for either side are dropped from both
+    the numerator and the denominator and counted in ``undefined_resamples`` (I-15):
+    p = (extreme + 1) / (valid + 1).
+    """
     k = len(a)
     full = list(range(k))
     fa, fb = fn(_sum(a, full)), fn(_sum(b, full))
     if fa is None or fb is None:
-        return {"observed": None, "p_value": None, "iterations": iterations, "seed": seed}
+        return {"observed": None, "p_value": None, "iterations": iterations, "seed": seed,
+                "extreme": None, "undefined_resamples": None}
     obs = abs(fa - fb)
     rng = random.Random(seed)
-    extreme = 0
+    extreme = undefined = 0
     for _ in range(iterations):
         sa, sb = [], []
         for i in range(k):
@@ -106,10 +112,14 @@ def paired_permutation(a: list[dict[str, int]], b: list[dict[str, int]], fn: Met
                 sa.append(b[i])
                 sb.append(a[i])
         va, vb = fn(_sum(sa, full)), fn(_sum(sb, full))
-        if va is not None and vb is not None and abs(va - vb) >= obs - 1e-12:
+        if va is None or vb is None:
+            undefined += 1
+        elif abs(va - vb) >= obs - 1e-12:
             extreme += 1
-    return {"observed": fa - fb, "p_value": (extreme + 1) / (iterations + 1),
-            "iterations": iterations, "seed": seed}
+    valid = iterations - undefined
+    return {"observed": fa - fb, "p_value": (extreme + 1) / (valid + 1),
+            "iterations": iterations, "seed": seed, "extreme": extreme,
+            "undefined_resamples": undefined}
 
 
 def holm(pvalues: dict[str, float | None]) -> dict[str, float | None]:

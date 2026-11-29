@@ -100,17 +100,12 @@ def upper_bound(k: int, n: int, alpha: float = 0.05) -> float | None:
     return hi
 
 
-def constrained_fprr(dev: list[tuple[float, int]], test: list[tuple[float, int]],
-                     tau: float) -> dict[str, Any]:
-    """Pick the dev threshold with max FPRR subject to dev TPLR <= tau; apply it to test.
-
-    Candidate thresholds are midpoints between consecutive distinct dev scores.
-    """
+def _pick_threshold(dev: list[tuple[float, int]], tau: float) -> tuple[float, float] | None:
+    """Max-FPRR threshold with dev TPLR <= tau. Candidates: midpoints of distinct scores."""
     pos = sum(y for _, y in dev)
     neg = len(dev) - pos
     if not pos or not neg:
-        return {"tau": tau, "threshold": None, "dev_FPRR": None, "test_FPRR": None,
-                "test_TPLR": None, "test_TPLR_upper95": None}
+        return None
     best_t, best_f = -math.inf, 0.0
     vals = sorted({s for s, _ in dev})
     for t in [(a + b) / 2 for a, b in zip(vals, vals[1:], strict=False)]:
@@ -118,10 +113,39 @@ def constrained_fprr(dev: list[tuple[float, int]], test: list[tuple[float, int]]
         tn = sum(1 for s, y in dev if not y and s < t)
         if fn / pos <= tau and tn / neg > best_f:
             best_t, best_f = t, tn / neg
-    t_pos = sum(y for _, y in test)
-    t_neg = len(test) - t_pos
-    t_fn = sum(1 for s, y in test if y and s < best_t)
-    t_tn = sum(1 for s, y in test if not y and s < best_t)
-    return {"tau": tau, "threshold": best_t if math.isfinite(best_t) else None,
-            "dev_FPRR": best_f, "test_FPRR": _ratio(t_tn, t_neg),
-            "test_TPLR": _ratio(t_fn, t_pos), "test_TPLR_upper95": upper_bound(t_fn, t_pos)}
+    return best_t, best_f
+
+
+def constrained_fprr(dev: list[tuple[float, int]], test: list[tuple[float, int]],
+                     tau: float) -> dict[str, Any]:
+    """Pick the dev threshold with max FPRR subject to dev TPLR <= tau; apply it to test.
+
+    Candidate thresholds are midpoints between consecutive distinct dev scores.
+    """
+    return constrained_fprr_folds([(dev, test)], tau)
+
+
+def constrained_fprr_folds(folds: list[tuple[list[tuple[float, int]], list[tuple[float, int]]]],
+                           tau: float) -> dict[str, Any]:
+    """Same as ``constrained_fprr`` but over (train, held-out) pairs; counts are summed.
+
+    With one pair it is the dev→test rule. In the dev phase each pair is
+    (other folds, this fold) of the group cross-validation.
+    """
+    t_pos = t_neg = t_fn = t_tn = 0
+    thresholds, dev_fprr = [], []
+    for train, held in folds:
+        pick = _pick_threshold(train, tau)
+        t = pick[0] if pick else -math.inf
+        thresholds.append(t if math.isfinite(t) else None)
+        dev_fprr.append(pick[1] if pick else None)
+        t_pos += sum(y for _, y in held)
+        t_neg += sum(1 for _, y in held if not y)
+        t_fn += sum(1 for s, y in held if y and s < t)
+        t_tn += sum(1 for s, y in held if not y and s < t)
+    single = len(folds) == 1
+    return {"tau": tau,
+            "threshold": thresholds[0] if single else thresholds,
+            "dev_FPRR": dev_fprr[0] if single else dev_fprr,
+            "test_FPRR": _ratio(t_tn, t_neg), "test_TPLR": _ratio(t_fn, t_pos),
+            "test_TPLR_upper95": upper_bound(t_fn, t_pos)}
