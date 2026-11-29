@@ -17,29 +17,29 @@ git clone https://github.com/ch015/appsec-triage-bench.git
 cd appsec-triage-bench
 uv sync --locked                                   # uv.lock 그대로 설치
 uv run pytest                                      # 오프라인 테스트 전체
-uv run atb run experiments/sample-fp-rule.yaml     # 합성 샘플로 전체 파이프라인 실행
+uv run atb run experiments/sample-fp-rule.yaml     # 합성 샘플로 전체 파이프라인 실행 (dev 단계)
 ```
 
-세 명령 모두 네트워크 없이 동작한다(`uv sync`가 패키지를 내려받는 것은 제외). 비밀값은 필요 없다. `.env_template`에는 나중 버전용 이름과 동작하지 않는 샘플값만 있다.
+세 명령 모두 네트워크 없이 동작한다(`uv sync`가 패키지를 내려받는 것은 제외). 비밀값은 필요 없다. `.env_template`에는 나중 버전용 이름과 동작하지 않는 샘플값만 있다. 첫 실행 때 `data/secrets/sanitize-salt`(정제 ID용 무작위 값, git 제외)가 만들어진다.
 
-샘플 실행 출력 일부(`results/<run_id>/report.md`):
+`atb run`은 기본이 **dev 단계**다. dev 분할 안에서 그룹 5-겹 교차 검증만 하고 test는 채점하지 않는다. test 채점(`--phase test`)은 실험 파일에 사전 등록 파일과 그 SHA-256이 고정되어 있을 때만 된다. 샘플에는 시연용 사전 등록 파일(`examples/sample/PREREG-SAMPLE.md`)이 있어서 `uv run atb run experiments/sample-fp-rule.yaml --phase test`도 동작한다.
+
+샘플 dev 단계 출력 일부(`results/<run_id>/report.md`):
 
 ```
-- dataset: sample (288 test cases, checksums verified)
-- scored findings: dev 202, test 149 in 32 test clusters
-
 | method | FPRR | TPLR | J | J 95% CI | MCC | Precision@keep | Brier | ECE |
 |---|---|---|---|---|---|---|---|---|
-| fp-keep-all | 0.000 | 0.000 | 0.000 | [0.000, 0.000] | N/A | 0.523 | N/A | N/A |
-| fp-tool-level | 0.606 | 0.179 | 0.426 | [0.343, 0.532] | 0.438 | 0.696 | N/A | N/A |
-| fp-rule-prior | 0.606 | 0.282 | 0.324 | [0.267, 0.396] | 0.326 | 0.667 | 0.225 | 0.039 |
-| fp-feat-lr | 1.000 | 0.090 | 0.910 | [0.864, 0.957] | 0.910 | 1.000 | 0.045 | 0.109 |
+| fp-keep-all | 0.000 | 0.000 | 0.000 | [0.000, 0.000] | N/A | 0.527 | N/A | N/A |
+| fp-tool-level | 0.614 | 0.204 | 0.410 | [0.324, 0.544] | 0.418 | 0.696 | N/A | N/A |
+| fp-rule-prior | 0.795 | 0.633 | 0.163 | [0.084, 0.292] | 0.179 | 0.667 | 0.241 | 0.028 |
+| fp-feat-lr | 1.000 | 0.102 | 0.898 | [0.853, 0.955] | 0.898 | 1.000 | 0.068 | 0.104 |
 
-- clue detection after sanitising: strict 0 (must be 0), advisory 0 {}
-- public SARIF profile for `examples/sample/scan/fixture-sast.sarif`: residue 0 8-grams
+## Leakage floor (J without any tool signal)
+| null tool + fp-feat-lr | 0.474 | 0.943 | 0.469 |
+| nearest-neighbour label transfer (per test case) | 1.000 | 1.000 | 0.000 |
 ```
 
-**이 수치는 합성 데이터와 가상의 도구(`fixture-sast`)에 대한 것이다.** 파이프라인이 도는지 보여 줄 뿐, 실제 도구나 방법의 성능과는 무관하다. 같은 커밋에서 다시 실행하면 `results.json`과 `report.md`가 바이트 단위로 같다(CI가 검사한다).
+**이 수치는 합성 데이터와 가상의 도구(`fixture-sast`)에 대한 것이다.** 파이프라인이 도는지 보여 줄 뿐, 실제 도구나 방법의 성능과는 무관하다. 합성 샘플은 템플릿이 단순해서 코드 유사도만으로 레이블이 옮겨 간다(최근접 이웃 J = 1.0). 그래서 `fp-feat-lr`의 J 0.898 중 약 0.47은 도구 정보 없이도 얻는 값(누수 바닥값)이다. 모든 보고서는 이 바닥값을 함께 적는다. 같은 커밋에서 다시 실행하면 `results.json`과 `report.md`가 바이트 단위로 같다. 샘플 test 단계의 핵심 수치는 `tests/golden/`에 고정되어 있어 바뀌면 테스트가 실패한다.
 
 ## v0.1에서 되는 것과 안 되는 것
 
@@ -49,10 +49,10 @@ uv run atb run experiments/sample-fp-rule.yaml     # 합성 샘플로 전체 파
 | 빌드·스캔 | — | `atb build`, `atb scan`, 도구 Dockerfile. **SARIF는 사용자가 직접 만들어 넣어야 한다** |
 | 정규화 | SARIF 2.1.0 → Finding JSONL. level/rank 기본값 절차(§3.27.10, §3.27.25), 규칙·taxa·태그의 CWE 추출, 변환 손실 집계, 공식 스키마 검증(스키마를 받아 둔 경우) | SCA 결과 어댑터, 확장(extension) 규칙 해석 |
 | 정답 | Benchmark CSV 매칭(TP/FP/incidental/out-of-scope), 데이터셋별 CWE 대응표, CWE 계층(ChildOf) 기반 같은 범주 판정 | 수정 커밋 기반 약한 정답, 사람 레이블, SCA 오라클 |
-| 정제·분할 | 라인 보존 정제(주석 공백화, 테스트명 → 불투명 ID, 서블릿 범주 경로, 진단 문자열), 단서 자동 탐지, 정적 서명 기반 그룹 분할, 근접 중복 병합 | 정제본 컴파일 검사, 정제 전후 스캔 결과 일치 검사, 섭동 세트 |
+| 정제·분할 | 라인 보존 정제(주석 공백화, 테스트명 → 같은 길이의 비밀 솔트 불투명 ID, 서블릿 범주 경로, 진단 메시지 문자열만. 프로토콜 상수는 보호), 바뀐 문자열 리터럴 목록, 단서 자동 탐지, 정적 서명 기반 그룹 분할(범주별 TP 비율 층화), 근접 중복 병합, 누수 진단(최근접 이웃 레이블 전이) | 정제본 컴파일 검사, 정제 전후 스캔 결과 일치 검사, 섭동 세트 |
 | 방법 | `fp-keep-all`, `fp-tool-level`, `fp-rule-prior`, `fp-feat-lr` | `fp-multi-tool`, 모든 LLM 방법(`fp-llm-*`), T1 `dd-*`, T2 `rk-*` |
-| 채점·통계 | §6.1 지표 전부(FPRR, TPLR, J, MCC, Precision@keep, Brier, ECE, Constrained FPRR, Triage Cost), 범주별 macro, 클러스터 부트스트랩 CI, 쌍체 부트스트랩·순열 검정, Holm 보정 | T1·T2·운영 지표, TOST, 검정력 계산 |
-| 산출물 | `results.json`(결정론), `report.md`, `manifest.json`, SARIF 공개 프로파일 변환과 코드 n-gram 잔존 검사 | HTML 보고서, 사전 등록 문서(`prereg/`) |
+| 채점·통계 | §6.1 지표 전부(FPRR, TPLR, J, MCC, Precision@keep, Brier, ECE, Constrained FPRR, Triage Cost), 범주별 macro, 클러스터 부트스트랩 CI, 쌍체 부트스트랩·순열 검정, Holm 보정. dev 단계(그룹 k-겹 교차 검증)와 사전 등록 해시가 있어야 열리는 test 단계. 도구 정보 0 대조군(누수 바닥값) | T1·T2·운영 지표, TOST, 검정력 계산 |
+| 산출물 | `results.json`(결정론), `report.md`, `manifest.json`, `publishable.json`(공유 가능 파일 목록), SARIF 공개 프로파일 변환(절대 경로 상대화·실패 처리)과 데이터셋 전체 소스 대비 n-gram 잔존 검사 | HTML 보고서, 실제 사전 등록 문서(`prereg/`) |
 
 LLM·클라우드 호출은 v0.1에 **없다.** v0.3에서 넣을 때도 실제 호출은 opt-in(환경 변수)으로 두고 비용 상한을 설정해야 동작하게 한다(DESIGN §7.3).
 
@@ -62,19 +62,20 @@ LLM·클라우드 호출은 v0.1에 **없다.** v0.3에서 넣을 때도 실제 
 uv run atb fetch specs/datasets/owasp-benchmark-java.yaml          # 약 11 MB, data/ 아래(커밋 안 함)
 uv run atb sanitize --dataset specs/datasets/owasp-benchmark-java.yaml \
     --spec specs/sanitize/benchmark-java.yaml --out data/sanitized/benchmark-java
+    # 별칭(불투명 ID → 테스트명)은 data/sanitized/benchmark-java.alias.json (정제본 폴더 밖)
 uv run atb split --dataset specs/datasets/owasp-benchmark-java.yaml \
     --sanitize specs/sanitize/benchmark-java.yaml --groups specs/groups/benchmark-java.yaml \
     --out data/splits/benchmark-java.json
 ```
 
-2026-11-29에 위 단계를 실제로 실행한 결과는 다음과 같다.
+2026-11-29에 위 단계를 실제로 실행한 결과는 다음과 같다(구현 리뷰 반영 후).
 - fetch: 4초, 해시 일치.
-- sanitize: 2,740개 파일을 4초에 처리했다. 엄격 단서 0건, 라인 수 불일치 0건이다.
-- split: 18초. 347개 그룹이 나왔고 dev 1,404건 / test 1,336건으로 나뉘었다. 분할을 가로지르는 근접 중복 쌍은 0이다.
+- sanitize: 2,740개 파일, 엄격 단서 0건, 라인 수 불일치 0건이다. 문자열 규칙이 바꾼 리터럴은 22종 2,502건이고 모두 진단 메시지와 `"BenchmarkTest"` 접두어다. `"X-XSS-Protection"`은 바뀌지 않는다.
+- split: 약 20초. 기본 그룹 347개, 근접 중복 병합 후 320개(dev 156 / test 164)이고 dev 1,378건 / test 1,362건으로 나뉘었다. 범주별 dev/test TP 비율 차이는 최대 0.086(ldapi)이고, 분할을 가로지르는 근접 중복 쌍은 0이다. 최근접 이웃 레이블 전이 J는 0.385로, **코드 유사도만으로도 레이블이 상당히 옮겨 간다.** 실제 결과는 이 값과 함께 읽어야 한다.
 
 자세한 수치는 [DESIGN.md §13](DESIGN.md#13-로드맵)의 v0.1 진행 상황에 있다.
 
-`atb run experiments/v0.1-fp-rule.yaml`은 `scans/spotbugs-fsb/benchmark-java.sarif`가 있어야 돈다. v0.1은 SpotBugs + Find Security Bugs를 실행하지 않으므로, 이 파일은 사용자가 Benchmark를 빌드하고 스캔해서 만들어야 한다. 이 저장소에서는 아직 실제 SARIF로 실행해 보지 않았다. 그래서 실제 도구 결과에 대한 수치도 없다.
+`atb run experiments/v0.1-fp-rule.yaml`은 `scans/spotbugs-fsb/benchmark-java.sarif`가 있어야 돈다(없으면 이 절을 가리키는 오류를 낸다). 이 실험 파일에는 사전 등록 해시가 없으므로 `--phase test`는 거부된다. v0.1은 SpotBugs + Find Security Bugs를 실행하지 않으므로, 이 파일은 사용자가 Benchmark를 빌드하고 스캔해서 만들어야 한다. 이 저장소에서는 아직 실제 SARIF로 실행해 보지 않았다. 그래서 실제 도구 결과에 대한 수치도 없다.
 
 ## 명령
 
@@ -86,14 +87,16 @@ uv run atb split --dataset specs/datasets/owasp-benchmark-java.yaml \
 | `atb sanitize --dataset D --spec S --out DIR` | 정제 + 단서 탐지(엄격 단서가 있으면 종료 코드 1) | 없음 |
 | `atb split --dataset D --sanitize S --groups G --out F.json` | 그룹 분할 + 근접 중복 검사 | 없음 |
 | `atb export-public SARIF --out F [--sources-dir DIR]` | 공개 프로파일 변환 + 잔존 검사 | 없음 |
-| `atb run EXPERIMENT` | 정규화 → 정답 → 정제 → 분할 → 트리아지 → 채점 → 보고서 | 없음 |
+| `atb run EXPERIMENT [--phase dev\|test] [--data-dir D]` | 정규화 → 정답 → 정제 → 분할 → 트리아지 → 채점 → 보고서. 기본 dev 단계, test는 사전 등록 해시 필요 | 없음 |
 | `atb methods` | v0.1 방법 목록 | 없음 |
 
-`atb run`은 `results/<run_id>/`에 `results.json`, `report.md`, `manifest.json`, `findings.jsonl`, `gold.jsonl`, `split.json`, `decisions/*.jsonl`, `sanitized/`, `public/`을 쓴다. `run_id`는 실험 파일, 명세, SARIF, 검증된 데이터 해시, 패키지 코드 해시로 정해진다. 실행 시각, 플랫폼, git 커밋은 `manifest.json`에만 기록한다. 호스트 이름과 절대 경로는 기록하지 않는다.
+`atb run`은 `results/<run_id>/`에 `results.json`, `report.md`, `manifest.json`, `publishable.json`, `findings.jsonl`, `gold.jsonl`, `split.json`, `views.sample.json`, `decisions/*.jsonl`, `public/`을 쓴다. 공유해도 되는 파일은 `publishable.json`의 `publishable` 목록뿐이다. `findings.jsonl`(도구 메시지가 코드를 인용할 수 있음), `gold.jsonl`, `split.json`은 로컬 전용이다. 정제된 소스(GPL 유래)는 결과 폴더가 아니라 `data/cache/`에 둔다.
+
+`run_id`는 단계, 입력 파일 **내용**의 해시(실험, 명세, SARIF, 스키마, CWE XML, 사전 등록, `uv.lock`), 검증된 데이터 해시, 패키지 코드 해시로 정해진다. 경로 표기(상대/절대)와 정제 솔트에는 영향을 받지 않는다. 실행 시각, 플랫폼, git 커밋, 설치된 전체 패키지 버전, 솔트의 해시는 `manifest.json`에만 기록한다. 호스트 이름, 사용자 이름, 절대 경로(작업 폴더 밖 파일은 `external:<파일 이름>`)는 기록하지 않는다.
 
 ## 테스트와 CI
 
-- `uv run pytest`: 오프라인 테스트만 돈다(소켓 연결을 막는 가드가 있다). fixture는 모두 직접 만든 합성 데이터다.
+- `uv run pytest`: 오프라인 테스트만 돈다. 가드가 TCP/UDP 연결·전송과 DNS 해석을 막는다. fixture는 모두 직접 만든 합성 데이터다. `tests/test_impl_review.py`는 구현 리뷰 지적마다 하나씩 둔 회귀 테스트다.
 - `uv run pytest -m network`: 네트워크 테스트(SARIF 스키마 내려받기 1건)만 따로 돈다.
 - `.github/workflows/ci.yml`은 Python 3.12/3.13/3.14에서 린트, 테스트, fixture 재생성 검사, 샘플 2회 실행 바이트 비교를 한다. 비밀값을 쓰지 않는다.
 
@@ -125,7 +128,7 @@ v0.1은 유료 API를 쓰지 않는다(비용 0). v0.3 LLM 실험의 API 비용�
 
 | 버전 | 내용 |
 |---|---|
-| v0.1 | OWASP Benchmark Java, 단서 정제와 그룹 분할, 오탐 판정 규칙·통계 기준선, 결정론적 채점기 (**진행 중**: 스캔 연동과 사전 등록이 남음) |
+| v0.1 | OWASP Benchmark Java, 단서 정제와 그룹 분할, 오탐 판정 규칙·통계 기준선, 결정론적 채점기 (**진행 중**: 스캔 연동, 그룹 키 확정, 사전 등록이 남음) |
 | v0.2 | 중복 제거(구성적 섭동, 합성 다중 취약 세트), Python·Juliet 추가 |
 | v0.3 | LLM 트리아지 방법, SCA(GHSA 오라클, 오프라인 DB 스냅샷) |
 | v0.4 | 실제 OSS(CVEfixes) 약한 정답, 빌드 파일럿, 주석자 간 일치도 |
