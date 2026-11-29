@@ -839,7 +839,7 @@ appsec-triage-bench/
 
 ## 14. 사실 확인 로그
 
-확인일: 2026-11-29(v0 작성, v1 개정 재확인). 방법: GitHub REST API(`gh api repos/<repo>`의 `license.spdx_id`, `/license`의 LICENSE 원문, `/releases`, `/contents`, `/readme`), 저장소 원본 파일, 표준 원문 웹 열람(SARIF HTML은 내려받아 텍스트 검색), FIRST·MITRE·NIST SARD·OWASP·Semgrep 웹 페이지, arXiv API, 웹 검색(🔶 표시).
+확인일: 2026-11-29(v0 작성, v1 개정 재확인, 같은 날 보강 재확인. 보강 행은 "(보강)"으로 표시). 보강 때 추가로 쓴 방법: SARD zip 원본 내려받기(SHA-256 기록), 도구 저장소의 SARIF 출력 소스 읽기, CISA KEV JSON 피드 집계, Zenodo API, 제공자 공식 가격·모델·약관 페이지, arXiv HTML 본문. 방법: GitHub REST API(`gh api repos/<repo>`의 `license.spdx_id`, `/license`의 LICENSE 원문, `/releases`, `/contents`, `/readme`), 저장소 원본 파일, 표준 원문 웹 열람(SARIF HTML은 내려받아 텍스트 검색), FIRST·MITRE·NIST SARD·OWASP·Semgrep 웹 페이지, arXiv API, 웹 검색(🔶 표시).
 
 | 항목 | 결과 | 상태 |
 |---|---|---|
@@ -904,9 +904,10 @@ appsec-triage-bench/
 | Gemini 학습 컷오프 | models 페이지와 `gemini-4-argon` 모델 페이지에 표시 없음 | ⚠️ 공시 없음. §5.5 규칙대로 공개일을 상한으로 쓰고, v0.3 모델 선정 때 다시 확인 |
 | LLM 출력 소유·공개 조건 | Anthropic Commercial Terms §B "owns its Outputs", OpenAI Services Agreement §4.1 "owns all Output" + Sharing & Publication Policy(AI 역할 공개), Gemini API Additional Terms "won't claim ownership" | ✅ (보강, 원문 텍스트) |
 | OSF 등록 조건 | 약관(2026-11-15 갱신, `CenterForOpenScience/cos.io` TERMS_OF_USE.md)과 도움말: 계정 무료, embargo 최대 4년, 등록은 삭제 불가·철회만 가능(메타데이터 잔존), Projects는 2026-11-16부터 비활성화되고 사전 등록은 Registrations로 | ✅ (보강) |
-| Benchmark 정답 CSV 유래 레이블 배포, GPL 코드 위치 정보 배포 | 법적 해석 필요 | ⚖️ |
-| CodeQL을 로컬 사본·Juliet에 자동 실행하는 것이 학술 연구 조항에 드는지, CodeQL 결과 공개 | 법적 해석 필요 | ⚖️ |
-| Semgrep 규칙의 공개 연구 사용, Opengrep 규칙(Commons Clause) 결과 공개 | 법적 해석 필요 | ⚖️ |
+| 효과 크기·검정력 기반 표본 수 | 쌍체 차이의 분산이 필요하다. 이 값은 dev 데이터로 실제 실행해야 나오므로 웹 출처로는 확인할 수 없다 | ⚠️ → v0.1 사전 등록 전(dev 실행 후) |
+| Benchmark 정답 CSV 유래 레이블 배포, GPL 코드 위치 정보 배포 | 법적 해석 필요. 라이선스 원문은 확인했지만 "파생 레이블·위치 정보가 저작물의 일부인가"는 웹 사실 확인으로 정할 수 없다 | ⚖️ → 정답 파일 공개 결정 전(v0.2, §15-6) |
+| CodeQL을 로컬 사본·Juliet에 자동 실행하는 것이 학술 연구 조항에 드는지, CodeQL 결과 공개 | 법적 해석 필요. 약관 원문은 확인했지만 "학술 연구"의 범위는 약관에 정의가 없다 | ⚖️ → 공개 층 편입 재검토 전(v0.6, §15-2) |
+| Semgrep 규칙의 공개 연구 사용, Opengrep 규칙(Commons Clause) 결과 공개 | 법적 해석 필요. "internal business purposes"와 "Sell"의 범위는 원문만으로 판단할 수 없다 | ⚖️ → 로컬 층 결과 공개를 검토하기 전(v0.6) |
 
 ## 15. 열린 질문
 
