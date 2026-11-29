@@ -21,37 +21,57 @@ def _ci(entry: dict[str, Any], name: str) -> str:
 
 
 def render_markdown(r: dict[str, Any]) -> str:
+    sc = r["scoring"]
+    if r["phase"] == "test":
+        where = (f"test split ({sc['test_findings']} findings, {sc['eval_clusters']} clusters), "
+                 f"prereg sha256 `{r['prereg']['sha256'][:12]}…`")
+        title = "test split"
+    else:
+        where = (f"dev split only, group {sc['dev_cv_folds']}-fold cross-validation, out-of-fold "
+                 f"({sc['dev_findings']} findings, {sc['eval_clusters']} clusters). "
+                 "Test is not scored in this phase")
+        title = f"dev, {sc['dev_cv_folds']}-fold group CV"
     lines = [
-        f"# Results: {r['experiment']['id']}",
+        f"# Results: {r['experiment']['id']} (phase: {r['phase']})",
         "",
         f"- run_id: `{r['run_id']}` (package {r['package_version']})",
         f"- dataset: {r['dataset']['name']} ({r['dataset']['cases']} test cases, "
         "checksums verified)",
-        f"- scored findings: dev {r['scoring']['dev_findings']}, "
-        f"test {r['scoring']['test_findings']} in {r['scoring']['test_clusters']} test clusters",
-        f"- 95% CI: cluster bootstrap, {r['scoring']['bootstrap_iterations']} resamples, "
-        f"seed {r['scoring']['seed']}",
+        f"- evaluated on: {where}",
+        f"- 95% CI: cluster bootstrap, {sc['bootstrap_iterations']} resamples, seed {sc['seed']}",
     ]
-    unstable = any(e["ci95"]["J"]["unstable"] for e in r["methods"].values())
-    if unstable:
-        lines.append("- **CI unstable**: fewer than 30 test clusters (DESIGN §6.5)")
+    if any(e["ci95"]["J"]["unstable"] for e in r["methods"].values()):
+        lines.append("- **CI unstable**: fewer than 30 clusters (DESIGN §6.5)")
     lines += [
         "",
-        "## T3 false-positive judgement (test split)",
+        f"## T3 false-positive judgement ({title})",
         "",
         "| method | FPRR | TPLR | J | J 95% CI | MCC | Precision@keep | Brier | ECE |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     for mid, e in r["methods"].items():
-        t = e["test"]
+        t = e["metrics"]
         lines.append(
             f"| {mid} | {_f(t['FPRR'])} | {_f(t['TPLR'])} | {_f(t['J'])} | {_ci(e, 'J')} | "
             f"{_f(t['MCC'])} | {_f(t['precision_keep'])} | {_f(e['brier'])} | {_f(e['ece'])} |")
     lines += ["", "TPLR is the safety metric: always read it next to FPRR.", ""]
+    leak = r["leakage"]
+    nn = leak["nn_label_transfer"]
+    lines += [
+        "## Leakage floor (J without any tool signal)",
+        "",
+        "| control | J | FPRR | TPLR |",
+        "|---|---|---|---|",
+    ]
+    for mid, v in leak["null_tool"].items():
+        lines.append(f"| null tool + {mid} | {_f(v['J'])} | {_f(v['FPRR'])} | {_f(v['TPLR'])} |")
+    lines.append(f"| nearest-neighbour label transfer (per test case) | {_f(nn['J'])} | "
+                 f"{_f(nn['FPRR'])} | {_f(nn['TPLR'])} |")
+    lines += ["", "A method's J above is only informative by how far it exceeds its floor.", ""]
     rows = [(mid, c) for mid, e in r["methods"].items() for c in (e["constrained_fprr"] or [])]
     if rows:
-        lines += ["## Constrained FPRR (threshold chosen on dev)", "",
-                  "| method | tau | test FPRR | test TPLR | TPLR upper 95% |",
+        lines += ["## Constrained FPRR (threshold chosen on training data)", "",
+                  "| method | tau | FPRR | TPLR | TPLR upper 95% |",
                   "|---|---|---|---|---|"]
         for mid, c in rows:
             lines.append(f"| {mid} | {c['tau']} | {_f(c['test_FPRR'])} | {_f(c['test_TPLR'])} | "
@@ -75,13 +95,18 @@ def render_markdown(r: dict[str, Any]) -> str:
         f"- labels by split: {r['labels']}",
         f"- clue detection after sanitising: strict {s['clues']['strict_total']} "
         f"(must be 0), advisory {s['clues']['advisory_total']} {s['clues']['advisory']}",
+        f"- string literals changed by string rules: {s['changed_string_literals']['distinct']} "
+        f"distinct, {s['changed_string_literals']['total']} total (listed in results.json)",
         f"- line-count mismatches after sanitising: {len(s['line_count_mismatches'])}",
         f"- compile check / before-after scan check: {s['compile_check']}",
         f"- groups: {sp['base_groups']} extracted, {sp['groups_after_merge']} after near-duplicate "
         f"merge (threshold {sp['near_dup_threshold']}); dev/test cases {sp['cases']}, "
         f"near-duplicate pairs crossing split: {sp['near_dup_pairs_crossing_split']}",
     ]
+    if sp.get("max_tp_rate_gap") is not None:
+        lines.append(f"- largest per-category dev/test TP-rate gap: {_f(sp['max_tp_rate_gap'])}")
     for path, info in r["public_export"].items():
         lines.append(f"- public SARIF profile for `{path}`: residue {info['residue']['hits']} "
-                     f"{info['residue']['ngram']}-grams")
+                     f"{info['residue']['ngram']}-grams over {info['residue']['source_files']} "
+                     "source files")
     return "\n".join(lines) + "\n"

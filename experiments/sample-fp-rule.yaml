@@ -1,5 +1,6 @@
 # Sample experiment: runs fully offline on the committed synthetic fixture.
-#   uv run atb run experiments/sample-fp-rule.yaml
+#   uv run atb run experiments/sample-fp-rule.yaml                # dev phase (group CV in dev)
+#   uv run atb run experiments/sample-fp-rule.yaml --phase test   # test, allowed by prereg below
 # Numbers from this run describe the imaginary tool "fixture-sast" on synthetic
 # code. They say nothing about any real tool or method.
 id: sample-fp-rule
@@ -17,6 +18,13 @@ split:
   seed: 20261129
   dev_fraction: 0.5
   near_dup_threshold: 0.9
+  stratify_by_label: true
+dev_cv:
+  folds: 5
+# The test phase is refused unless this file exists and its sha256 matches.
+prereg:
+  path: examples/sample/PREREG-SAMPLE.md
+  sha256: cf1b36aefae687bf7ca190830972687dca7c6b62b5c93dccba8e9fdfc1a1ce2f
 methods:
   - id: fp-keep-all
   - id: fp-tool-level

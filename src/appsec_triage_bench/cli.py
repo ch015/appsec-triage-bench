@@ -47,38 +47,48 @@ def _cmd_normalize(a: argparse.Namespace) -> int:
 
 
 def _cmd_sanitize(a: argparse.Namespace) -> int:
-    from .pipeline import load_dataset
-    from .sanitize.java import SanitizeSpec, sanitize_cases
+    from .pipeline import load_dataset, load_sanitize_spec
+    from .sanitize.java import load_or_create_salt, sanitize_cases
     from .util import write_json
 
     ds = load_dataset(a.dataset, a.data_dir)
-    layout = ds.spec["layout"]
-    spec = SanitizeSpec.load(a.spec, test_name_pattern=layout["test_name_pattern"],
-                             categories=sorted({c.category for c in ds.cases.values()}))
-    res = sanitize_cases(ds.case_files, Path(a.out), spec)
-    write_json(Path(a.out) / "alias.json", res.alias)
+    salt, _ = load_or_create_salt(a.data_dir)
+    spec = load_sanitize_spec(a.spec, ds, salt)
+    out = Path(a.out)
+    res = sanitize_cases(ds.case_files, out, spec)
+    # The alias (opaque ID → test name) is scorer-side data: keep it next to, not inside,
+    # the directory a method may be given.
+    write_json(out.with_name(out.name + ".alias.json"), res.alias)
     summary = {"files": len(res.files), "rule_hits": res.rule_hits, "clues": res.clues,
+               "changed_string_literals": res.changed_strings,
                "line_count_mismatches": res.line_mismatches}
     print(json.dumps(summary, indent=2, sort_keys=True))
     return 1 if res.clues["strict_total"] or res.line_mismatches else 0
 
 
 def _cmd_split(a: argparse.Namespace) -> int:
-    from .pipeline import load_dataset
-    from .sanitize.java import SanitizeSpec, sanitize_cases
+    import tempfile
+
+    from .pipeline import load_dataset, load_sanitize_spec
+    from .sanitize.java import load_or_create_salt, mask_ids, sanitize_cases
     from .split.groups import GroupSpec, split_cases
     from .util import read_yaml, write_json
 
     ds = load_dataset(a.dataset, a.data_dir)
-    layout = ds.spec["layout"]
-    spec = SanitizeSpec.load(a.sanitize, test_name_pattern=layout["test_name_pattern"],
-                             categories=sorted({c.category for c in ds.cases.values()}))
-    work = Path(a.out).with_suffix("") / "sanitized"
-    res = sanitize_cases(ds.case_files, work, spec)
-    sources = {n: (work / rel).read_text(encoding="utf-8") for n, rel in res.files.items()}
-    split = split_cases(sources, {n: c.category for n, c in ds.cases.items()},
-                        GroupSpec.from_dict(read_yaml(a.groups)), seed=a.seed,
-                        dev_fraction=a.dev_fraction, near_dup_threshold=a.near_dup_threshold)
+    salt, _ = load_or_create_salt(a.data_dir)
+    spec = load_sanitize_spec(a.sanitize, ds, salt)
+    with tempfile.TemporaryDirectory() as tmp:
+        res = sanitize_cases(ds.case_files, Path(tmp), spec)
+        sources = {n: mask_ids((Path(tmp) / rel).read_text(encoding="utf-8"), spec)
+                   for n, rel in res.files.items()}
+    group_spec = GroupSpec.from_dict(read_yaml(a.groups))
+    if a.group_by:
+        group_spec.group_by = a.group_by.split(",")
+    split = split_cases(sources, {n: c.category for n, c in ds.cases.items()}, group_spec,
+                        seed=a.seed, dev_fraction=a.dev_fraction,
+                        near_dup_threshold=a.near_dup_threshold,
+                        labels=None if a.no_stratify else {n: c.real for n, c in ds.cases.items()},
+                        nn_dev_to_test=True)
     write_json(a.out, split)
     print(json.dumps(split["summary"], indent=2, sort_keys=True))
     return 0
@@ -102,10 +112,11 @@ def _cmd_export(a: argparse.Namespace) -> int:
 def _cmd_run(a: argparse.Namespace) -> int:
     from .pipeline import run
 
-    res = run(a.experiment, a.results_dir, argv=["atb", *sys.argv[1:]])
+    res = run(a.experiment, a.results_dir, phase=a.phase, data_dir=a.data_dir,
+              argv=["atb", *sys.argv[1:]])
     out = Path(a.results_dir) / res["run_id"]
     print((out / "report.md").read_text(encoding="utf-8"))
-    print(f"wrote {out}/ (results.json, report.md, manifest.json, ...)")
+    print(f"wrote {out}/ (results.json, report.md, manifest.json, publishable.json, ...)")
     return 0
 
 
@@ -157,6 +168,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--seed", type=int, default=20261129)
     sp.add_argument("--dev-fraction", type=float, default=0.5)
     sp.add_argument("--near-dup-threshold", type=float, default=0.9)
+    sp.add_argument("--group-by", help="comma-separated signature fields, overrides the spec")
+    sp.add_argument("--no-stratify", action="store_true",
+                    help="do not stratify by label (the pre-review v0.1 rule)")
     sp.add_argument("--data-dir", default="data")
     sp.set_defaults(func=_cmd_split)
 
@@ -170,6 +184,12 @@ def build_parser() -> argparse.ArgumentParser:
     r = sub.add_parser("run", help="run an experiment end to end (offline)")
     r.add_argument("experiment")
     r.add_argument("--results-dir", default="results")
+    r.add_argument("--phase", choices=["dev", "test"], default="dev",
+                   help="dev: group CV inside dev only (default). test: needs a matching "
+                        "prereg sha256 in the experiment")
+    r.add_argument("--data-dir", default=None,
+                   help="fetched data, salt and sanitised cache (default: experiment's "
+                        "data_dir or ./data)")
     r.set_defaults(func=_cmd_run)
 
     m = sub.add_parser("methods", help="list v0.1 triage methods")
@@ -181,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except (FileNotFoundError, ValueError, RuntimeError, KeyError) as exc:
+    except (OSError, ValueError, RuntimeError, KeyError) as exc:
         print(f"atb: error: {exc}", file=sys.stderr)
         return 2
 
