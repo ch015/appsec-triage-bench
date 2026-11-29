@@ -1,0 +1,91 @@
+# Static signature for template-group extraction (DESIGN §5.6, v0.1).
+# Applied to the *sanitised* source of each test case. First matching entry wins,
+# so more specific patterns come first. Lists were written from API frequency counts
+# over BenchmarkJava 1.2 at commit 10dfcc54 (2026-11-29); see DESIGN §4.1.
+# OWASP publishes no template list, so this is an approximation (🔶), and the
+# default key is the design's fallback plus the source API.
+group_by: [category, source, sink]
+
+sources:
+  separate-class-request: 'getTheParameter\(|getTheValue\(|SeparateClassRequest'
+  parameter-map: 'getParameterMap\(\)'
+  parameter-names: 'getParameterNames\(\)'
+  parameter-values: 'getParameterValues\('
+  header-names: 'getHeaderNames\(\)'
+  headers: 'getHeaders\('
+  header: 'getHeader\('
+  query-string: 'getQueryString\(\)'
+  cookies: 'getCookies\(\)'
+  parameter: 'getParameter\('
+  input-stream: 'getInputStream\('
+
+sinks:
+  cmdi:
+    process-builder: 'ProcessBuilder'
+    exec-insecure-os-command: 'getInsecureOSCommandString'
+    exec-os-command: 'getOSCommandString'
+    runtime-exec: '\.exec\('
+  crypto:
+    key-generator: 'KeyGenerator'
+    cipher: 'Cipher\.getInstance'
+  hash:
+    digest-literal-alg: 'MessageDigest\.getInstance\(\s*"'
+    digest: 'MessageDigest\.getInstance\('
+  ldapi:
+    initial-dir-context: 'InitialDirContext'
+    dir-context-search: '\.search\('
+  pathtraver:
+    nio-files-input: 'Files\.newInputStream'
+    nio-paths-get: 'Paths\.get\('
+    file-output-stream: 'new java\.io\.FileOutputStream\('
+    file-input-stream: 'new java\.io\.FileInputStream\('
+    file: 'new java\.io\.File\('
+  securecookie:
+    set-secure: 'setSecure\('
+  sqli:
+    template-query-for-object: 'queryForObject'
+    template-query-for-list: 'queryForList'
+    template-query-for-rowset: 'queryForRowSet'
+    template-batch-update: 'batchUpdate'
+    template-query: 'JDBCtemplate\.query\('
+    template-other: 'JDBCtemplate\.'
+    prepare-call: 'prepareCall\('
+    prepare-statement: 'prepareStatement\('
+    add-batch: 'addBatch\('
+    execute-update: 'executeUpdate\('
+    execute-query: 'executeQuery\('
+    execute: '\.execute\('
+  trustbound:
+    put-value: 'putValue\('
+    set-attribute: 'setAttribute\('
+  weakrand:
+    secure-random: 'SecureRandom'
+    math-random: 'Math\.random\('
+    util-random: 'java\.util\.Random'
+  xpathi:
+    compile-evaluate: '\.compile\('
+    evaluate: '\.evaluate\('
+  xss:
+    writer-write: 'getWriter\(\)\s*\.\s*write\('
+    writer-printf: 'getWriter\(\)\s*\.\s*printf\('
+    writer-format: 'getWriter\(\)\s*\.\s*format\('
+    writer-println: 'getWriter\(\)\s*\.\s*println\('
+    writer-print: 'getWriter\(\)\s*\.\s*print\('
+    writer-append: '\.append\('
+    local-print-writer-format: 'PrintWriter out = response\.getWriter\(\)[\s\S]*out\.format\('
+
+propagation:
+  inner-class: 'new Test\(\)'
+  do-something: 'doSomething\('
+  map: 'HashMap'
+  list: 'ArrayList|LinkedList'
+  switch: 'switch\s*\('
+  arithmetic-condition: '\(\d+ \* \d+\)'
+  string-builder: 'StringBuilder'
+  base64: 'Base64'
+  esapi-encoder: 'encodeFor'
+  html-escape: 'htmlEscape'
+  thing-interface: 'ThingInterface'
+  string-replace: '\.replace\('
+  string-split: '\.split\('
+  substring: '\.substring\('

@@ -1,0 +1,52 @@
+# Line-preserving clue removal for OWASP-Benchmark-style Java test cases (DESIGN §5.6).
+# ${test_name_pattern} comes from the dataset spec; ${categories} from the
+# expected-results CSV (regex-escaped, joined with |).
+id: benchmark-java-sanitize-v0.1
+
+opaque_ids:
+  prefix: Case
+  salt: atb-v0.1
+
+# Applied to code after every comment has been blanked (comments → spaces).
+rules:
+  - name: servlet-category-path
+    pattern: '/(?:${categories})-\d+/'
+    replacement: '/t/'
+  - name: testcode-package
+    pattern: '\btestcode\b'
+    replacement: 'cases'
+  # Diagnostic strings such as "Problem executing <category> - ... Test Case" name the
+  # category and the benchmark. Only string literals are touched (where: string), so
+  # identifiers like javax.crypto stay intact.
+  - name: diagnostic-category-word
+    where: string
+    pattern: '(?i)\b(?:${categories})\b'
+    replacement: 'op'
+  - name: diagnostic-test-case-word
+    where: string
+    pattern: '(?i)\btest ?case\b'
+    replacement: 'run'
+
+clues:
+  # Must be 0 after sanitising (v0.1 DoD). Scans the whole file.
+  strict:
+    - name: test-name
+      pattern: '${test_name_pattern}'
+    - name: category-path
+      pattern: '/(?:${categories})-\d+'
+    - name: testcode
+      pattern: '\btestcode\b'
+    - name: cwe-id
+      pattern: '(?i)\bcwe[-_ ]?\d+'
+  # Reported, not required to be 0: these words also occur in ordinary code,
+  # so each hit needs a look before a rule is added. Scans only the listed token kinds.
+  advisory:
+    - name: vocabulary
+      pattern: '(?i)vuln|safe|good|bad|flaw|fixed'
+      where: [ident, string]
+    - name: category-word
+      pattern: '(?i)\b(?:${categories})\b'
+      where: [string]
+    - name: truth-word
+      pattern: '(?i)\b(?:true|false)\b'
+      where: [string]
