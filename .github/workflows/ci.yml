@@ -1,0 +1,45 @@
+# Offline CI: lint, unit tests and the deterministic sample run.
+# No secrets are used. Jobs never download datasets, never run analysis tools and
+# never call paid APIs (DESIGN §8.1: CI runs on committed fixtures only).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          version: "0.12.19"
+          python-version: ${{ matrix.python }}
+      - name: Install (locked)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Unit tests (offline; network tests deselected)
+        run: uv run pytest -q
+      - name: Sample fixture is reproducible
+        run: uv run python scripts/make_sample_fixture.py --check
+      - name: Sample run twice, results must be byte-identical
+        run: |
+          uv run atb run experiments/sample-fp-rule.yaml --results-dir /tmp/run-a > /dev/null
+          uv run atb run experiments/sample-fp-rule.yaml --results-dir /tmp/run-b > /dev/null
+          a=$(ls /tmp/run-a); b=$(ls /tmp/run-b)
+          test "$a" = "$b"
+          cmp /tmp/run-a/$a/results.json /tmp/run-b/$b/results.json
+          cmp /tmp/run-a/$a/report.md /tmp/run-b/$b/report.md
