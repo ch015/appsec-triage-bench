@@ -1,0 +1,39 @@
+# Sample experiment: runs fully offline on the committed synthetic fixture.
+#   uv run atb run experiments/sample-fp-rule.yaml
+# Numbers from this run describe the imaginary tool "fixture-sast" on synthetic
+# code. They say nothing about any real tool or method.
+id: sample-fp-rule
+dataset: specs/datasets/sample.yaml
+sanitize: specs/sanitize/benchmark-java.yaml
+groups: specs/groups/sample.yaml
+cwe_map: specs/cwe/benchmark-java.yaml
+sarif:
+  - path: examples/sample/scan/fixture-sast.sarif
+    tier: public
+# Optional full validation against the official schema (fetch it first with
+# `uv run atb fetch specs/standards/sarif-2.1.0-schema.yaml`). Skipped if absent.
+sarif_schema: data/sarif-2.1.0-schema/sarif-schema-2.1.0.json
+split:
+  seed: 20261129
+  dev_fraction: 0.5
+  near_dup_threshold: 0.9
+methods:
+  - id: fp-keep-all
+  - id: fp-tool-level
+  - id: fp-rule-prior
+    params: {prior_strength: 2.0}
+  - id: fp-feat-lr
+    params: {l2: 1.0, iterations: 300, learning_rate: 0.5, min_feature_count: 2}
+comparisons:
+  - [fp-rule-prior, fp-keep-all]
+  - [fp-feat-lr, fp-rule-prior]
+  - [fp-tool-level, fp-keep-all]
+statistics:
+  bootstrap_iterations: 2000
+  permutation_iterations: 2000
+  seed: 7
+  metric_for_tests: J
+constrained_tau: [0.01, 0.05]
+min_per_category: 20
+export_public: true
+public_profile: specs/sarif/public-profile.yaml

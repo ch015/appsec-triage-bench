@@ -1,0 +1,40 @@
+# v0.1 experiment on OWASP Benchmark Java 1.2 (DESIGN §13 v0.1 DoD).
+# Needs, in order:
+#   1. uv run atb fetch specs/datasets/owasp-benchmark-java.yaml      (network, ~11 MB)
+#   2. a SARIF file from SpotBugs + Find Security Bugs at the path below. v0.1 does
+#      NOT build or scan (no `atb build` / `atb scan` yet); produce the SARIF
+#      yourself, see README "v0.1 limits".
+#   3. uv run atb run experiments/v0.1-fp-rule.yaml
+id: v0.1-fp-rule
+dataset: specs/datasets/owasp-benchmark-java.yaml
+sanitize: specs/sanitize/benchmark-java.yaml
+groups: specs/groups/benchmark-java.yaml
+cwe_map: specs/cwe/benchmark-java.yaml
+sarif:
+  - path: scans/spotbugs-fsb/benchmark-java.sarif
+    tier: public
+sarif_schema: data/sarif-2.1.0-schema/sarif-schema-2.1.0.json
+split:
+  seed: 20261129
+  dev_fraction: 0.5
+  near_dup_threshold: 0.9
+methods:
+  - id: fp-keep-all
+  - id: fp-tool-level
+  - id: fp-rule-prior
+    params: {prior_strength: 2.0}
+  - id: fp-feat-lr
+    params: {l2: 1.0, iterations: 300, learning_rate: 0.5, min_feature_count: 2}
+comparisons:
+  - [fp-rule-prior, fp-keep-all]
+  - [fp-feat-lr, fp-rule-prior]
+  - [fp-tool-level, fp-keep-all]
+statistics:
+  bootstrap_iterations: 10000
+  permutation_iterations: 10000
+  seed: 7
+  metric_for_tests: J
+constrained_tau: [0.01, 0.05]
+min_per_category: 20
+export_public: true
+public_profile: specs/sarif/public-profile.yaml

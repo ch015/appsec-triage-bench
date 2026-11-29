@@ -1,0 +1,42 @@
+# Static signature for the synthetic sample (see scripts/make_sample_fixture.py).
+group_by: [category, source, sink]
+sources:
+  parameter: 'getParameter\('
+  header: 'getHeader\('
+  cookies: 'getCookies\(\)'
+sinks:
+  cmdi:
+    exec-array: '\.exec\(new String\[\]'
+    exec: '\.exec\('
+    process-builder: 'ProcessBuilder'
+  ldapi:
+    search: '\.search\('
+    lookup: '\.lookup\('
+    list: '\.list\('
+  pathtraver:
+    file-input-stream: 'FileInputStream\('
+    nio-paths-get: 'Paths\.get\('
+    file: 'new java\.io\.File\('
+  sqli:
+    execute-query: 'executeQuery\('
+    execute-update: 'executeUpdate\('
+    prepare-statement: 'prepareStatement\('
+  xss:
+    writer-print: 'getWriter\(\)\.print\('
+    writer-write: 'getWriter\(\)\.write\('
+    writer-format: 'getWriter\(\)\.format\('
+  xpathi:
+    compile: '\.compile\('
+    evaluate-expression: 'evaluateExpression\('
+    evaluate: '\.evaluate\('
+  trustbound:
+    session-put-value: 'putValue\('
+    session-set-attribute: 'getSession\(\)\.setAttribute\('
+    context-set-attribute: 'getServletContext\(\)\.setAttribute\('
+  hash:
+    mac: 'Mac\.getInstance'
+    digest-helper: 'Digests\.of'
+    message-digest: 'MessageDigest\.getInstance'
+propagation:
+  string-builder: 'StringBuilder'
+  arithmetic-condition: '\(\d+ \* \d+\)'

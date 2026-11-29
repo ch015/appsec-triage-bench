@@ -1,0 +1,29 @@
+/*
+ * Synthetic sample case for appsec-triage-bench. Category trustbound, CWE-501.
+ * Written for this project (MIT). Not taken from any benchmark.
+ */
+package org.example.sample.testcode;
+
+import java.io.IOException;
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+@WebServlet(value = "/trustbound-00/SampleCase00219")
+public class SampleCase00219 extends HttpServlet {
+
+    @Override
+    public void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        try {
+            String input = request.getParameter("p");
+            String value = input;
+            value = "constant-value";
+            request.getSession().putValue("user", value);
+        } catch (Exception e) {
+            throw new ServletException(e); // sample cases keep error handling minimal
+        }
+    }
+}
