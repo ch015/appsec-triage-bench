@@ -30,3 +30,4 @@ layout:
   expected_results: expectedresults-1.2.csv
   testcode_dir: src/main/java/org/owasp/benchmark/testcode
   test_name_pattern: 'BenchmarkTest\d{5}'
+  test_name_prefix: BenchmarkTest

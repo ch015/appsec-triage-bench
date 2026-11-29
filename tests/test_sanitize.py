@@ -25,7 +25,8 @@ public class Bench00001 {
 
 def spec(tmp_path):
     return SanitizeSpec.load("specs/sanitize/benchmark-java.yaml",
-                             test_name_pattern=r"Bench\d{5}", categories=["sqli", "xss"])
+                             test_name_pattern=r"Bench\d{5}", test_name_prefix="Bench",
+                             categories=["sqli", "xss"], salt="unit-test-salt")
 
 
 def test_lexer_keeps_strings_and_text_blocks():
@@ -47,12 +48,12 @@ def test_blank_comments_preserves_lines_and_columns():
 def test_sanitize_source_rules(repo_root, tmp_path):
     sp = spec(tmp_path)
     hits = Counter()
-    out = sanitize_source(SRC, {"Bench00001": "Case000000000042"}, sp, hits)
+    out = sanitize_source(SRC, {"Bench00001": "Case000042"}, sp, hits)
     assert out.count("\n") == SRC.count("\n")
-    assert "Bench00001" not in out and "Case000000000042" in out
-    assert '"/t/Case000000000042"' in out
+    assert "Bench00001" not in out and "Case000042" in out
+    assert '"/t/Case000042"' in out
     assert "package org.example.cases;" in out
-    assert '"Problem executing op - Case000000000042 run"' in out
+    assert '"Problem executing op - Case000042 run"' in out
     assert hits["servlet-category-path"] == 1 and hits["diagnostic-category-word"] == 1
     assert detect_clues(out, sp).keys() <= {"vocabulary", "category-word", "truth-word"}
     strict = detect_clues(SRC, sp)
@@ -62,7 +63,7 @@ def test_sanitize_source_rules(repo_root, tmp_path):
 def test_opaque_ids_are_digits_and_stable():
     a = opaque_id("Bench00001", "Case", "salt")
     assert a == opaque_id("Bench00001", "Case", "salt")
-    assert a[4:].isdigit() and len(a) == 16
+    assert a[4:].isdigit() and len(a) == 12  # at least 8 digits
     assert a != opaque_id("Bench00002", "Case", "salt")
 
 
@@ -78,7 +79,8 @@ def test_sanitize_cases_writes_files_and_reports(repo_root, tmp_path):
 
 def test_name_pattern_colliding_with_opaque_prefix_is_rejected(repo_root, tmp_path):
     sp = SanitizeSpec.load("specs/sanitize/benchmark-java.yaml",
-                           test_name_pattern=r"Case\d{5}", categories=["sqli"])
+                           test_name_pattern=r"Case\d{5}", test_name_prefix="Kase",
+                           categories=["sqli"], salt="s")
     src = tmp_path / "Case00001.java"
     src.write_text("class Case00001 {}\n")
     import pytest

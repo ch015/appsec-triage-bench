@@ -1,13 +1,20 @@
 # Line-preserving clue removal for OWASP-Benchmark-style Java test cases (DESIGN §5.6).
-# ${test_name_pattern} comes from the dataset spec; ${categories} from the
-# expected-results CSV (regex-escaped, joined with |).
-id: benchmark-java-sanitize-v0.1
+# Placeholders filled at load time:
+#   ${test_name_pattern}  dataset layout, e.g. BenchmarkTest\d{5}
+#   ${test_name_prefix}   dataset layout, regex-escaped, e.g. BenchmarkTest
+#   ${opaque_prefix}      opaque_ids.prefix below
+#   ${categories}         categories of the expected-results CSV, regex-escaped, joined with |
+id: benchmark-java-sanitize-v0.1.1
 
+# Opaque IDs: <prefix><digits>, same length as the original name, keyed by a secret
+# per-installation value in <data_dir>/secrets/ (never in this file, which is public).
 opaque_ids:
   prefix: Case
-  salt: atb-v0.1
 
-# Applied to code after every comment has been blanked (comments → spaces).
+# Code rules (no `where`) run first, on code with comments blanked. String rules
+# (`where: string`) then run on string literals only: a rule with `string_match` only
+# touches literals matching it, and literals matching `protected_strings` are never
+# touched. Every literal a string rule changed is listed in the run results.
 rules:
   - name: servlet-category-path
     pattern: '/(?:${categories})-\d+/'
@@ -15,23 +22,38 @@ rules:
   - name: testcode-package
     pattern: '\btestcode\b'
     replacement: 'cases'
-  # Diagnostic strings such as "Problem executing <category> - ... Test Case" name the
-  # category and the benchmark. Only string literals are touched (where: string), so
-  # identifiers like javax.crypto stay intact.
+  # "BenchmarkTest".length() is used to cut the test number out of the class name.
+  # Pointing it at the opaque prefix keeps that expression meaningful (I-09).
+  - name: test-name-prefix-literal
+    where: string
+    pattern: '^"${test_name_prefix}"$'
+    replacement: '"${opaque_prefix}"'
+  # Diagnostic messages such as "Problem executing crypto - ... Test Case" or
+  # "Hash Test ... executed" name the category and the benchmark (I-03: only these).
   - name: diagnostic-category-word
     where: string
+    string_match: '(?i)^"(?:problem executing\b|[^"]*\btest\b[^"]*\bexecuted\b)'
     pattern: '(?i)\b(?:${categories})\b'
     replacement: 'op'
   - name: diagnostic-test-case-word
     where: string
+    string_match: '(?i)^"(?:problem executing\b|[^"]*\btest\b[^"]*\bexecuted\b)'
     pattern: '(?i)\btest ?case\b'
     replacement: 'run'
+
+# Protocol constants: HTTP header names, algorithm names, property keys, never rewritten.
+protected_strings:
+  - '(?i)^"x-[a-z0-9-]+"$'
+  - '(?i)^"(?:md[245]|sha-?\d*|aes[^"]*|des[^"]*|rsa[^"]*|hmac[^"]*)"$'
+  - '^"[A-Za-z]+Alg\d*"$'
 
 clues:
   # Must be 0 after sanitising (v0.1 DoD). Scans the whole file.
   strict:
     - name: test-name
       pattern: '${test_name_pattern}'
+    - name: test-name-prefix
+      pattern: '${test_name_prefix}'
     - name: category-path
       pattern: '/(?:${categories})-\d+'
     - name: testcode

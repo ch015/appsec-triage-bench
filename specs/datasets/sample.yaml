@@ -21,3 +21,4 @@ layout:
   expected_results: expectedresults-sample.csv
   testcode_dir: src/cases
   test_name_pattern: 'SampleCase\d{5}'
+  test_name_prefix: SampleCase
