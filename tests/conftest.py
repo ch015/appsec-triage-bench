@@ -17,14 +17,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(autouse=True)
 def _no_network(request, monkeypatch):
+    """Block outbound connections, UDP sends and name resolution (I-14)."""
     if request.node.get_closest_marker("network"):
         return
 
     def guard(*_a, **_k):
         raise RuntimeError("network access is not allowed in offline tests")
 
-    monkeypatch.setattr(socket.socket, "connect", guard)
-    monkeypatch.setattr(socket, "create_connection", guard)
+    for name in ("connect", "connect_ex", "sendto", "sendmsg"):
+        monkeypatch.setattr(socket.socket, name, guard)
+    for name in ("create_connection", "getaddrinfo", "gethostbyname", "gethostbyname_ex",
+                 "gethostbyaddr"):
+        monkeypatch.setattr(socket, name, guard)
 
 
 @pytest.fixture
