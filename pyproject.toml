@@ -1,0 +1,51 @@
+[project]
+name = "appsec-triage-bench"
+version = "0.1.0"
+description = "Reproducible benchmark for SAST/SCA finding triage (v0.1: false-positive judgement baselines)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.12,<3.15"
+authors = [{ name = "ch015" }]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Security",
+]
+dependencies = [
+    "PyYAML==6.0.4",
+    "jsonschema==4.26.0",
+]
+
+[project.scripts]
+atb = "appsec_triage_bench.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/appsec_triage_bench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["network: downloads public data; deselected by default (run with -m network)"]
+addopts = "-m 'not network'"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# The fixture generator holds long literal Java statements on purpose.
+"scripts/make_sample_fixture.py" = ["E501"]

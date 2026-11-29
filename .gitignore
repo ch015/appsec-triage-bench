@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Secrets: never commit real values. Use .env_template as the reference.
+.env
+.env.*
+!.env_template
+
+# Downloaded third-party data, scan outputs, caches and run results (DESIGN §8.2)
+data/
+scans/
+cache/
+results/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
