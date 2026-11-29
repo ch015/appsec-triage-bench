@@ -1,0 +1,16 @@
+# MITRE CWE 4.21 (2026-10-28, XML schema 7.4). Needed only for
+# `match: same-category` CWE normalisation (DESIGN §5.4). v0.1 pins 4.21: its
+# Related_Weakness/ChildOf structure is what `CweGraph.from_xml` reads.
+# Not committed; see the CWE Terms of Use on cwe.mitre.org.
+name: cwe-4.21
+license: "MITRE CWE Terms of Use; not reviewed for redistribution in v0.1, so not committed"
+redistribute: false
+pinned_on: "2026-11-29"
+source:
+  kind: zip
+  url: https://cwe.mitre.org/data/xml/cwec_v4.21.xml.zip
+  sha256: 5225e2b4976696b5b90b62cdad0ddab4e8898103d61350971e366a377e718862
+  strip_components: 0
+verify:
+  files:
+    cwec_v4.21.xml: 3bd5b7f8a1dbc2223fbcd95500bee6d501b8faaba7b62b78a9a7a16e2756bdeb

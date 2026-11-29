@@ -1,0 +1,20 @@
+# OWASP Benchmark Java 1.2 category → CWE (DESIGN §5.3, §5.4).
+# The CWE of each category is the value in expectedresults-1.2.csv (checked
+# 2026-11-29: every row of a category carries the same CWE). `accept` lists
+# extra CWEs a finding may carry and still count as reporting the category;
+# v0.1 keeps it empty so matching is exact. Changing it changes the gold labels,
+# so do it only with a recorded reason.
+match: exact            # exact | same-category (needs cwe_xml, ChildOf distance <= max_distance)
+max_distance: 2
+categories:
+  cmdi:         {cwe: 78,  accept: []}
+  crypto:       {cwe: 327, accept: []}
+  hash:         {cwe: 328, accept: []}
+  ldapi:        {cwe: 90,  accept: []}
+  pathtraver:   {cwe: 22,  accept: []}
+  securecookie: {cwe: 614, accept: []}
+  sqli:         {cwe: 89,  accept: []}
+  trustbound:   {cwe: 501, accept: []}
+  weakrand:     {cwe: 330, accept: []}
+  xpathi:       {cwe: 643, accept: []}
+  xss:          {cwe: 79,  accept: []}

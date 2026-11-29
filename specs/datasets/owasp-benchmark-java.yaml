@@ -1,0 +1,32 @@
+# OWASP Benchmark Java 1.2 (DESIGN §4.1). GPL-2.0: never committed or redistributed;
+# `atb fetch` downloads it into data/ (git-ignored) and verifies the hashes below.
+name: owasp-benchmark-java
+version: "1.2"
+license: GPL-2.0
+redistribute: false
+homepage: https://github.com/OWASP-Benchmark/BenchmarkJava
+pinned_on: "2026-11-29"
+source:
+  kind: tar.gz
+  url: https://codeload.github.com/OWASP-Benchmark/BenchmarkJava/tar.gz/10dfcc54ad02dcfcb358b0ba4a0fef8c919a6d17
+  commit: 10dfcc54ad02dcfcb358b0ba4a0fef8c919a6d17   # master, committed 2026-11-19
+  # Archive hash as downloaded on 2026-11-29. Forges do not promise byte-stable
+  # archives, so the file and tree hashes below are the binding check.
+  sha256: 9bd7f125557e35c49af0040bed13eb19a9056c8f7a84719445826224227d022f
+  strip_components: 1
+verify:
+  files:
+    expectedresults-1.2.csv: 1809f6a690c6cf7dd6685df6ebe2eef8fe3ca93d19a7ca0ce45987ca4f5d78e1
+  trees:
+    src/main/java/org/owasp/benchmark/testcode:
+      glob: "*.java"
+      files: 2740
+      sha256: 5858e02bd4f7787d1eaf49acf6bac35a241bb5363a689585d84e1cb97db628d4
+    src/main/java/org/owasp/benchmark/helpers:
+      glob: "**/*.java"
+      files: 21
+      sha256: 8b273f4dba3676bd4bf81146460e8c89dada64d8ec32928f1d22ff7f8093406e
+layout:
+  expected_results: expectedresults-1.2.csv
+  testcode_dir: src/main/java/org/owasp/benchmark/testcode
+  test_name_pattern: 'BenchmarkTest\d{5}'
