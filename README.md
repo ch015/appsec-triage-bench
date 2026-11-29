@@ -25,7 +25,7 @@ SAST와 SCA 결과의 **중복 제거, 우선순위, 오탐 판정** 방법을 �
 - SAST 정답: OWASP Benchmark (Java 1.2, Python 0.1), NIST SARD Juliet 1.3 (C/C++ #112, Java #111), CVEfixes와 모델 컷오프 이후 공개된 GHSA 수정 커밋(약한 정답)
 - SCA 정답: GitHub Advisory Database(OSV 형식), OSV 버전 범위 재평가, CISA KEV(우선순위 대리 지표, 전향적 평가)
 - 분석 도구는 두 층으로 나눈다.
-  - **공개 층**(결과 공개): SpotBugs + Find Security Bugs, Bandit, OSV-Scanner, Trivy, Grype, OWASP Dependency-Check, pip-audit
+  - **공개 층**(결과 공개): SpotBugs + Find Security Bugs, Bandit, OSV-Scanner, Trivy, Grype, OWASP Dependency-Check. SCA 도구는 고정 DB 스냅샷으로 오프라인 스캔한다. pip-audit는 오프라인 모드가 없어 탐색적 결과로만 쓴다.
   - **로컬 층**(사용자가 직접 받아 자기 환경에서만 실행, 결과 비공개): CodeQL CLI(GitHub CodeQL 약관), Opengrep 규칙(LGPL-2.1 + Commons Clause)
   - Semgrep 레지스트리 규칙은 "내부 업무 목적"으로만 쓸 수 있어 v0.x에서 쓰지 않는다.
 
@@ -43,6 +43,10 @@ atb run      experiments/v0.1-fp-rule.yaml              # 정규화 → 트리�
 ```
 
 모든 실행은 `results/<run_id>/manifest.json`에 데이터, 도구, 취약점 DB 스냅샷, 모델, 프롬프트, 시드 고정값을 남긴다.
+
+## 비용 (추정치)
+
+v0.3 LLM 실험의 API 비용을 추정했다. 상용 모델 3개를 썼을 때 표준 가격으로 약 **$700~$950**, Batch 가격으로 약 $350~$470이다. 계산식은 호출당 토큰 가정 × 호출 수 × 2026-11-29 공식 단가다. 토큰 수는 측정값이 아니라 가정이므로, v0.1 파일럿에서 측정한 뒤 갱신한다. 가정, 모델, 민감도는 [DESIGN.md §7.3](DESIGN.md#73-실험-매트릭스와-비용-추정)에 있다.
 
 ## 로드맵 요약
 
