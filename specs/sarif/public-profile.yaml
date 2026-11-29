@@ -1,0 +1,29 @@
+# SARIF public profile (DESIGN §4.5-4). Applied by `atb export-public` and by
+# `atb run` when `export_public: true`. Version this file; its sha256 goes into the manifest.
+id: public-profile-v0.1
+removed:
+  - "result.locations[].physicalLocation.region.snippet"
+  - "result.locations[].physicalLocation.contextRegion"
+  - "result.locations[].message, relatedLocations[].message"
+  - "result.codeFlows[].message, threadFlows[].message, threadFlowLocation.location.message"
+  - "result.attachments, result.fixes, result.stacks"
+  - "run.artifacts[].contents"
+  - "run.originalUriBaseIds (may contain absolute local paths)"
+  - "result.message.text and message.arguments (replaced below)"
+message_placeholder: "{rule_id}: message removed in public profile"
+invocation_fields_removed:
+  - commandLine
+  - arguments
+  - responseFiles
+  - workingDirectory
+  - environmentVariables
+  - machine
+  - account
+  - processId
+  - executableLocation
+  - stdin
+  - stdout
+  - stderr
+  - stdoutStderr
+# Residue check: token n-grams of the scanned sources must not appear in the output.
+residue_ngram: 8
