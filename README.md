@@ -1,58 +1,131 @@
 # appsec-triage-bench
 
-> **상태: 설계 단계 (코드 없음).** 설계는 [DESIGN.md](DESIGN.md)에 있다. 독립 설계 검토를 반영했다(검토 기록은 저장소 밖에 별도 보관). 아래 사용법은 계획이며 아직 동작하지 않는다.
+> **상태: v0.1 구현 중 (0.1.0).** 오탐 판정(T3)의 규칙·통계 기준선, 결정론적 채점기, 데이터 검증·정제·분할 파이프라인이 동작한다. 실제 분석 도구 실행(빌드·스캔), 중복 제거(T1), 우선순위(T2), LLM 방법은 아직 없다. 아래 ["v0.1에서 되는 것과 안 되는 것"](#v01에서-되는-것과-안-되는-것)을 먼저 본다. 설계는 [DESIGN.md](DESIGN.md)에 있다.
 
 SAST와 SCA 결과의 **중복 제거, 우선순위, 오탐 판정** 방법을 공개 OSS와 공개 데이터셋으로 비교하는 재현 가능한 벤치마크.
 
-- 입력: SARIF 2.1.0 (SAST), OSV ID 체계 기반 SCA 결과
-- 비교 대상: 규칙·통계 기반 트리아지 vs LLM 기반 트리아지(여러 방식)
-- 원칙: 결정론적 채점, 버전과 시드 고정, 공개 데이터만, 오탐 감소와 **진짜 취약점 손실(TP Loss)**을 항상 함께 보고, 가설은 test 세트를 열기 전에 사전 등록
+- 입력: SARIF 2.1.0 (SAST). SCA 입력(OSV ID 체계)은 v0.3 계획
+- 비교 대상: 규칙·통계 기반 트리아지 (v0.1) → LLM 기반 트리아지 (v0.3 계획)
+- 원칙: 결정론적 채점, 버전과 시드 고정, 공개 데이터만, 오탐 감소(FPRR)와 **진짜 취약점 손실(TPLR)**을 항상 함께 보고, 가설은 test 세트를 열기 전에 사전 등록
 
-## 무엇을 측정하나
+## 빠른 시작
 
-| 과제 | 질문 | 대표 지표 |
-|---|---|---|
-| 중복 제거 | 도구 간·개정본 간·ID 간(CVE/GHSA) 같은 문제를 올바르게 묶는가? 다른 문제를 잘못 합쳐 취약점을 숨기지는 않는가? | B³ F1, Over-merge Rate, Tracking Accuracy, Fingerprint Stability |
-| 오탐 판정 | 결과별 TP/FP 판정이 정확한가? FP를 줄이면서 TP를 얼마나 잃는가? | Youden J, TP Loss Rate, FP Reduction Rate, ECE |
-| 우선순위 | 진짜(또는 실제 악용된) 취약점이 목록 앞에 오는가? | nDCG@k, AP, Effort@Recall80 |
-| 강건성·오염 | 정답 단서를 지우고 코드를 변형해도, 모델 학습 컷오프 이후 공개된 취약점에서도 성능이 유지되는가? | ΔJ(원본 → 섭동, pre → post-cutoff), 암기 탐침 적중률 |
-| 운영 | 비용, 지연, 재현성은? | Cost/1k findings, Latency p95, Run-to-run Agreement |
-
-지표 정의(수식 포함)는 [DESIGN.md §6](DESIGN.md#6-평가-지표-정의), 가설과 판정 규칙은 [§2.1](DESIGN.md#21-가설과-사전-등록).
-
-## 데이터와 도구 (계획)
-
-- SAST 정답: OWASP Benchmark (Java 1.2, Python 0.1), NIST SARD Juliet 1.3 (C/C++ #112, Java #111), CVEfixes와 모델 컷오프 이후 공개된 GHSA 수정 커밋(약한 정답)
-- SCA 정답: GitHub Advisory Database(OSV 형식), OSV 버전 범위 재평가, CISA KEV(우선순위 대리 지표, 전향적 평가)
-- 분석 도구는 두 층으로 나눈다.
-  - **공개 층**(결과 공개): SpotBugs + Find Security Bugs, Bandit, OSV-Scanner, Trivy, Grype, OWASP Dependency-Check. SCA 도구는 고정 DB 스냅샷으로 오프라인 스캔한다. pip-audit는 오프라인 모드가 없어 탐색적 결과로만 쓴다.
-  - **로컬 층**(사용자가 직접 받아 자기 환경에서만 실행, 결과 비공개): CodeQL CLI(GitHub CodeQL 약관), Opengrep 규칙(LGPL-2.1 + Commons Clause)
-  - Semgrep 레지스트리 규칙은 "내부 업무 목적"으로만 쓸 수 있어 v0.x에서 쓰지 않는다.
-
-대상 코드, 외부 데이터, 분석 도구, 도구가 든 컨테이너 이미지는 **저장소에 포함하지 않고 배포하지도 않는다.** 대상과 데이터는 고정된 커밋 SHA와 SHA-256으로 사용자 환경에 내려받고, 도구 이미지는 제공된 Dockerfile로 사용자가 빌드한다. 공개하는 SARIF에서는 코드 조각을 지운다. 라이선스·약관과 확인 상태는 [DESIGN.md §4](DESIGN.md#4-데이터셋-대상과-라이선스), [§14](DESIGN.md#14-사실-확인-로그)를 참조한다.
-
-## 사용법 (계획, 미구현)
+필요한 것: [uv](https://docs.astral.sh/uv/) 0.12 이상(0.12.19에서 확인), git. Python은 **3.12, 3.13, 3.14**를 지원한다(`.python-version`은 3.12). 해당 Python이 없으면 uv가 내려받는다.
 
 ```bash
-uv sync
-atb fetch    specs/datasets/owasp-benchmark-java.yaml   # 고정 SHA로 내려받고 검증
-atb sanitize --dataset owasp-benchmark-java             # 정답 단서 제거(라인 보존), 섭동 생성
-atb build    --dataset owasp-benchmark-java             # 바이트코드가 필요한 도구용
-atb scan     --tools spotbugs-fsb                       # 사용자가 빌드한 도구 컨테이너로 스캔 → SARIF
-atb run      experiments/v0.1-fp-rule.yaml              # 정규화 → 트리아지 → 채점 → 보고서
+git clone https://github.com/ch015/appsec-triage-bench.git
+cd appsec-triage-bench
+uv sync --locked                                   # uv.lock 그대로 설치
+uv run pytest                                      # 오프라인 테스트 전체
+uv run atb run experiments/sample-fp-rule.yaml     # 합성 샘플로 전체 파이프라인 실행
 ```
 
-모든 실행은 `results/<run_id>/manifest.json`에 데이터, 도구, 취약점 DB 스냅샷, 모델, 프롬프트, 시드 고정값을 남긴다.
+세 명령 모두 네트워크 없이 동작한다(`uv sync`가 패키지를 내려받는 것은 제외). 비밀값은 필요 없다. `.env_template`에는 나중 버전용 이름과 동작하지 않는 샘플값만 있다.
+
+샘플 실행 출력 일부(`results/<run_id>/report.md`):
+
+```
+- dataset: sample (288 test cases, checksums verified)
+- scored findings: dev 202, test 149 in 32 test clusters
+
+| method | FPRR | TPLR | J | J 95% CI | MCC | Precision@keep | Brier | ECE |
+|---|---|---|---|---|---|---|---|---|
+| fp-keep-all | 0.000 | 0.000 | 0.000 | [0.000, 0.000] | N/A | 0.523 | N/A | N/A |
+| fp-tool-level | 0.606 | 0.179 | 0.426 | [0.343, 0.532] | 0.438 | 0.696 | N/A | N/A |
+| fp-rule-prior | 0.606 | 0.282 | 0.324 | [0.267, 0.396] | 0.326 | 0.667 | 0.225 | 0.039 |
+| fp-feat-lr | 1.000 | 0.090 | 0.910 | [0.864, 0.957] | 0.910 | 1.000 | 0.045 | 0.109 |
+
+- clue detection after sanitising: strict 0 (must be 0), advisory 0 {}
+- public SARIF profile for `examples/sample/scan/fixture-sast.sarif`: residue 0 8-grams
+```
+
+**이 수치는 합성 데이터와 가상의 도구(`fixture-sast`)에 대한 것이다.** 파이프라인이 도는지 보여 줄 뿐, 실제 도구나 방법의 성능과는 무관하다. 같은 커밋에서 다시 실행하면 `results.json`과 `report.md`가 바이트 단위로 같다(CI가 검사한다).
+
+## v0.1에서 되는 것과 안 되는 것
+
+| 구분 | 되는 것 (구현·테스트됨) | 안 되는 것 (미구현) |
+|---|---|---|
+| 데이터 | `atb fetch`: 고정 URL에서 내려받고 파일·트리 SHA-256 검증(아카이브 경로 탈출 차단). OWASP Benchmark Java 1.2(커밋 `10dfcc54`), SARIF 스키마, CWE 4.21 명세 | BenchmarkPython, Juliet, CVEfixes, GHSA/KEV/EPSS 스냅샷 |
+| 빌드·스캔 | — | `atb build`, `atb scan`, 도구 Dockerfile. **SARIF는 사용자가 직접 만들어 넣어야 한다** |
+| 정규화 | SARIF 2.1.0 → Finding JSONL. level/rank 기본값 절차(§3.27.10, §3.27.25), 규칙·taxa·태그의 CWE 추출, 변환 손실 집계, 공식 스키마 검증(스키마를 받아 둔 경우) | SCA 결과 어댑터, 확장(extension) 규칙 해석 |
+| 정답 | Benchmark CSV 매칭(TP/FP/incidental/out-of-scope), 데이터셋별 CWE 대응표, CWE 계층(ChildOf) 기반 같은 범주 판정 | 수정 커밋 기반 약한 정답, 사람 레이블, SCA 오라클 |
+| 정제·분할 | 라인 보존 정제(주석 공백화, 테스트명 → 불투명 ID, 서블릿 범주 경로, 진단 문자열), 단서 자동 탐지, 정적 서명 기반 그룹 분할, 근접 중복 병합 | 정제본 컴파일 검사, 정제 전후 스캔 결과 일치 검사, 섭동 세트 |
+| 방법 | `fp-keep-all`, `fp-tool-level`, `fp-rule-prior`, `fp-feat-lr` | `fp-multi-tool`, 모든 LLM 방법(`fp-llm-*`), T1 `dd-*`, T2 `rk-*` |
+| 채점·통계 | §6.1 지표 전부(FPRR, TPLR, J, MCC, Precision@keep, Brier, ECE, Constrained FPRR, Triage Cost), 범주별 macro, 클러스터 부트스트랩 CI, 쌍체 부트스트랩·순열 검정, Holm 보정 | T1·T2·운영 지표, TOST, 검정력 계산 |
+| 산출물 | `results.json`(결정론), `report.md`, `manifest.json`, SARIF 공개 프로파일 변환과 코드 n-gram 잔존 검사 | HTML 보고서, 사전 등록 문서(`prereg/`) |
+
+LLM·클라우드 호출은 v0.1에 **없다.** v0.3에서 넣을 때도 실제 호출은 opt-in(환경 변수)으로 두고 비용 상한을 설정해야 동작하게 한다(DESIGN §7.3).
+
+## 실제 데이터로 돌리기 (OWASP Benchmark Java)
+
+```bash
+uv run atb fetch specs/datasets/owasp-benchmark-java.yaml          # 약 11 MB, data/ 아래(커밋 안 함)
+uv run atb sanitize --dataset specs/datasets/owasp-benchmark-java.yaml \
+    --spec specs/sanitize/benchmark-java.yaml --out data/sanitized/benchmark-java
+uv run atb split --dataset specs/datasets/owasp-benchmark-java.yaml \
+    --sanitize specs/sanitize/benchmark-java.yaml --groups specs/groups/benchmark-java.yaml \
+    --out data/splits/benchmark-java.json
+```
+
+2026-11-29에 위 단계를 실제로 실행한 결과는 다음과 같다.
+- fetch: 4초, 해시 일치.
+- sanitize: 2,740개 파일을 4초에 처리했다. 엄격 단서 0건, 라인 수 불일치 0건이다.
+- split: 18초. 347개 그룹이 나왔고 dev 1,404건 / test 1,336건으로 나뉘었다. 분할을 가로지르는 근접 중복 쌍은 0이다.
+
+자세한 수치는 [DESIGN.md §13](DESIGN.md#13-로드맵)의 v0.1 진행 상황에 있다.
+
+`atb run experiments/v0.1-fp-rule.yaml`은 `scans/spotbugs-fsb/benchmark-java.sarif`가 있어야 돈다. v0.1은 SpotBugs + Find Security Bugs를 실행하지 않으므로, 이 파일은 사용자가 Benchmark를 빌드하고 스캔해서 만들어야 한다. 이 저장소에서는 아직 실제 SARIF로 실행해 보지 않았다. 그래서 실제 도구 결과에 대한 수치도 없다.
+
+## 명령
+
+| 명령 | 하는 일 | 네트워크 |
+|---|---|---|
+| `atb fetch SPEC` | 고정 데이터 내려받기 + SHA-256 검증 | 사용 |
+| `atb verify SPEC` | 받아 둔 데이터 재검증 | 없음 |
+| `atb normalize SARIF... --out F.jsonl [--schema S]` | SARIF → Finding JSONL | 없음 |
+| `atb sanitize --dataset D --spec S --out DIR` | 정제 + 단서 탐지(엄격 단서가 있으면 종료 코드 1) | 없음 |
+| `atb split --dataset D --sanitize S --groups G --out F.json` | 그룹 분할 + 근접 중복 검사 | 없음 |
+| `atb export-public SARIF --out F [--sources-dir DIR]` | 공개 프로파일 변환 + 잔존 검사 | 없음 |
+| `atb run EXPERIMENT` | 정규화 → 정답 → 정제 → 분할 → 트리아지 → 채점 → 보고서 | 없음 |
+| `atb methods` | v0.1 방법 목록 | 없음 |
+
+`atb run`은 `results/<run_id>/`에 `results.json`, `report.md`, `manifest.json`, `findings.jsonl`, `gold.jsonl`, `split.json`, `decisions/*.jsonl`, `sanitized/`, `public/`을 쓴다. `run_id`는 실험 파일, 명세, SARIF, 검증된 데이터 해시, 패키지 코드 해시로 정해진다. 실행 시각, 플랫폼, git 커밋은 `manifest.json`에만 기록한다. 호스트 이름과 절대 경로는 기록하지 않는다.
+
+## 테스트와 CI
+
+- `uv run pytest`: 오프라인 테스트만 돈다(소켓 연결을 막는 가드가 있다). fixture는 모두 직접 만든 합성 데이터다.
+- `uv run pytest -m network`: 네트워크 테스트(SARIF 스키마 내려받기 1건)만 따로 돈다.
+- `.github/workflows/ci.yml`은 Python 3.12/3.13/3.14에서 린트, 테스트, fixture 재생성 검사, 샘플 2회 실행 바이트 비교를 한다. 비밀값을 쓰지 않는다.
+
+## 무엇을 측정하나 (전체 계획)
+
+| 과제 | 질문 | 대표 지표 | 상태 |
+|---|---|---|---|
+| 오탐 판정 | 결과별 TP/FP 판정이 정확한가? FP를 줄이면서 TP를 얼마나 잃는가? | Youden J, TP Loss Rate, FP Reduction Rate, ECE | **v0.1 구현** |
+| 중복 제거 | 도구 간·개정본 간·ID 간 같은 문제를 올바르게 묶는가? | B³ F1, Over-merge Rate, Tracking Accuracy | v0.2 계획 |
+| 우선순위 | 진짜(또는 실제 악용된) 취약점이 목록 앞에 오는가? | nDCG@k, AP, Effort@Recall80 | v0.5 계획 |
+| 강건성·오염 | 단서를 지우고 변형해도, 컷오프 이후 취약점에서도 성능이 유지되는가? | ΔJ, 암기 탐침 적중률 | v0.5 계획 |
+| 운영 | 비용, 지연, 재현성은? | Cost/1k findings, Latency p95, Run-to-run Agreement | v0.3 계획 |
+
+지표 정의는 [DESIGN.md §6](DESIGN.md#6-평가-지표-정의), 가설과 판정 규칙은 [§2.1](DESIGN.md#21-가설과-사전-등록).
+
+## 데이터와 도구 (계획 포함)
+
+- SAST 정답: OWASP Benchmark Java 1.2(**v0.1**, 내려받기·검증·정답 매칭 구현). Python 0.1, Juliet 1.3, CVEfixes, post-cutoff GHSA 세트는 계획.
+- SCA 정답: GitHub Advisory Database(OSV 형식), CISA KEV(계획).
+- 분석 도구 층(계획): 공개 층은 SpotBugs + Find Security Bugs, Bandit, OSV-Scanner, Trivy, Grype, OWASP Dependency-Check이다. 로컬 층은 CodeQL CLI, Opengrep 규칙이다. pip-audit는 오프라인 모드가 없어 탐색적 결과로만 쓴다. Semgrep 레지스트리 규칙은 v0.x에서 쓰지 않는다.
+
+대상 코드, 외부 데이터, 분석 도구는 **저장소에 포함하지 않고 배포하지도 않는다.** 저장소에 커밋된 데이터는 직접 만든 합성 샘플(`examples/sample/`, MIT)뿐이다. 출처와 라이선스는 [NOTICE](NOTICE)와 [DESIGN.md §4](DESIGN.md#4-데이터셋-대상과-라이선스)에 있다.
 
 ## 비용 (추정치)
 
-v0.3 LLM 실험의 API 비용을 추정했다. 상용 모델 3개를 썼을 때 표준 가격으로 약 **$700~$950**, Batch 가격으로 약 $350~$470이다. 계산식은 호출당 토큰 가정 × 호출 수 × 2026-11-29 공식 단가다. 토큰 수는 측정값이 아니라 가정이므로, v0.1 파일럿에서 측정한 뒤 갱신한다. 가정, 모델, 민감도는 [DESIGN.md §7.3](DESIGN.md#73-실험-매트릭스와-비용-추정)에 있다.
+v0.1은 유료 API를 쓰지 않는다(비용 0). v0.3 LLM 실험의 API 비용은 상용 모델 3개 기준으로 추정했다. 표준 가격 약 **$700~$950**, Batch 약 $350~$470이다(2026-11-29 단가, 토큰 수는 가정). v0.1 파일럿 측정 뒤 갱신한다. [DESIGN.md §7.3](DESIGN.md#73-실험-매트릭스와-비용-추정)을 참조한다.
 
 ## 로드맵 요약
 
 | 버전 | 내용 |
 |---|---|
-| v0.1 | OWASP Benchmark Java, 단서 정제와 그룹 분할, 오탐 판정 규칙·통계 기준선, 결정론적 채점기 |
+| v0.1 | OWASP Benchmark Java, 단서 정제와 그룹 분할, 오탐 판정 규칙·통계 기준선, 결정론적 채점기 (**진행 중**: 스캔 연동과 사전 등록이 남음) |
 | v0.2 | 중복 제거(구성적 섭동, 합성 다중 취약 세트), Python·Juliet 추가 |
 | v0.3 | LLM 트리아지 방법, SCA(GHSA 오라클, 오프라인 DB 스냅샷) |
 | v0.4 | 실제 OSS(CVEfixes) 약한 정답, 빌드 파일럿, 주석자 간 일치도 |
@@ -65,15 +138,15 @@ v0.3 LLM 실험의 API 비용을 추정했다. 상용 모델 3개를 썼을 때 
 - 공개 OSS(OSI 라이선스)와 합성 테스트 코드만 정적으로 분석한다. 운영 중인 시스템에 요청을 보내지 않는다.
 - 비공개 코드, 실제 기업 스캔 결과, 실제 사고 데이터는 받지 않는다.
 - 익스플로잇이나 PoC를 만들지 않는다.
-- 고정 커밋에서 알려지지 않은 취약점을 우연히 발견하면 해당 프로젝트의 보안 정책에 따라 비공개로 보고하고, 수정 전까지 결과에서 뺀다.
+- 고정 커밋에서 알려지지 않은 취약점을 우연히 발견하면 해당 프로젝트의 보안 정책에 따라 비공개로 보고하고, 수정 전까지 결과에서 뺀다([SECURITY.md](SECURITY.md)).
 - 사용 제한이 있는 도구와 규칙은 로컬 층으로 분리하고, 사용자가 각자 약관에 동의하게 한다.
 
 자세한 내용은 [DESIGN.md §11](DESIGN.md#11-윤리와-안전).
 
 ## 기여
 
-아직 코드가 없다. 설계에 대한 의견은 이슈로 환영한다(저장소 공개 후). 기여자는 공개 자료만 사용한다는 클린룸 원칙([DESIGN.md §3.3](DESIGN.md#33-클린룸-원칙))에 동의해야 한다. v0.4에서 독립 주석자를 공개 모집할 예정이다.
+설계와 구현에 대한 의견은 이슈로 환영한다. 기여자는 공개 자료만 사용한다는 클린룸 원칙([DESIGN.md §3.3](DESIGN.md#33-클린룸-원칙))에 동의해야 한다. 서드파티 데이터는 재배포가 라이선스상 확실할 때만 커밋하고 NOTICE에 출처를 적는다. 그렇지 않으면 `specs/datasets/`에 내려받기 명세(URL + SHA-256)를 추가한다. v0.4에서 독립 주석자를 공개 모집할 예정이다.
 
 ## 라이선스
 
-이 저장소의 코드와 문서는 [MIT License](LICENSE)를 따른다. 외부 데이터셋, 규칙, 도구는 각자의 라이선스와 약관을 따르며 이 저장소에 포함되지 않는다.
+이 저장소의 코드와 문서는 [MIT License](LICENSE)를 따른다. 외부 데이터셋, 규칙, 도구는 각자의 라이선스와 약관을 따르며 이 저장소에 포함되지 않는다([NOTICE](NOTICE)).
