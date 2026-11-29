@@ -1,7 +1,7 @@
 # appsec-triage-bench 설계 문서 (DESIGN.md)
 
-- 상태: **초안 v1 (코드 없음)**. 독립 검토 반영본. 
-- 작성일: 2026-11-29 (v0), 개정 2026-11-29 (v1)
+- 상태: **설계 v1 + v0.1 구현 진행 중 (패키지 0.1.0)**. 독립 검토 반영본. 구현된 범위와 남은 범위는 §13 v0.1 "진행 상황"에 적는다. 구현이 설계와 다른 곳은 해당 절에 "(v0.1 구현)"으로 표시한다.
+- 작성일: 2026-11-29 (v0), 개정 2026-11-29 (v1), v0.1 구현 반영 2026-11-29
 - 라이선스: MIT (본 저장소의 코드와 문서. 외부 데이터, 규칙, 도구는 각자의 라이선스와 약관을 따른다. §4 참조)
 
 > **사실 확인 표기 규칙**
@@ -272,7 +272,7 @@ SCA  FP        : OSV ranges/versions 재평가 + DB 시점 정렬       (오라�
      - Google 검색 그라운딩은 쓰지 않는다(그라운딩 결과에는 별도 제한이 있다).
      - 공개 시점에 약관을 다시 확인하고 조회일을 기록한다.
    - 응답에 대상 코드(GPL 등)가 인용되었을 수 있으므로, 공개 전에 코드 인용 여부를 검사한다.
-9. `NOTICE`와 `third_party/LICENSES/`(v0.1)에 위 내용을 모은다.
+9. `NOTICE`에 위 내용을 모은다(v0.1 구현: `NOTICE` 작성. 저장소에 커밋한 서드파티 데이터와 벤더링한 코드가 없으므로 `third_party/LICENSES/`는 만들지 않았다. 의존 패키지는 uv가 PyPI에서 설치하며, 버전과 메타데이터상 라이선스를 `NOTICE`에 적었다).
 
 ## 5. 정답/평가 데이터 구성
 
@@ -298,6 +298,8 @@ Finding = {
 
 - **level과 rank의 기본값**: SARIF 원문 절차를 그대로 구현한다 ✅. `level`은 §3.27.10의 절차(결과 → 규칙 구성 `defaultConfiguration` → 기본값)를 따른다. `rank`는 `kind`가 `fail`일 때만 의미가 있고, 없으면 `level`과 같은 절차로 정한다("warning" 자리에 -1.0). 그래도 값이 없을 때만 -1.0(알 수 없음)이다. `kind`가 `fail`이 아니면 rank는 없어야 한다.
 - SARIF 원본은 로컬에 그대로 보관한다(공개하지 않음, §4.5-4). 변환은 결정론적이다. 변환 손실(원본에 있는데 내부 모델에 없는 필드)을 따로 집계한다.
+- **(v0.1 구현)** `src/appsec_triage_bench/model.py`, JSON 스키마 `schemas/finding.schema.json`. SAST 필드만 구현했고 SCA 필드(`package` 등)는 v0.3에 넣는다. `finding_id`는 `F<순번 6자리>-<내용 해시 12자리>`이고, 내용 해시는 (도구, 규칙 ID, URI, 시작 라인, 시작 열, 메시지)로 만든다. `level_source`(result / kind-not-fail / override / rule-default / sarif-default)를 함께 기록한다. 규칙 해석은 driver 규칙만 한다. extension 규칙(`toolComponent` 참조)은 v0.1 범위 밖이다.
+- **§3.27.10 의사 코드 해석 (v0.1 구현)**: 원문 의사 코드는 `ELSE`(규칙 `defaultConfiguration` 사용)를 "`result.provenance.invocationIndex` ≥ 0" 검사에 붙여 놓았다 ✅(2026-11-29 원문 HTML 확인). 글자 그대로 읽으면 invocation을 가리키지만 override가 없는 결과는 규칙 기본값을 건너뛰고 `"warning"`이 된다. 의사 코드 안의 주석("There is no configuration override for level. Is there a default configuration for it?")이 밝힌 의도대로 **override → defaultConfiguration → "warning"(rank는 -1.0)** 순서로 구현했다. 테스트(`tests/test_sarif.py`)에 두 경우를 모두 넣었다.
 - 트리아지 방법에 주는 입력은 **Finding + 허용된 문맥(정제된 코드 창, 파일, 저장소 접근 범위)**이다. 정답, 테스트명, 정답 파일 경로, SCA 오라클 스냅샷은 주지 않는다(§5.6).
 
 ### 5.2 T1 중복 제거 정답
@@ -358,7 +360,8 @@ v0 설계는 "같은 테스트 케이스 + 같은 범주"를 정답으로 썼다
 
 - 고정 CWE 버전의 계층(ChildOf)으로 **"같은 범주"**를 정의한다. 한쪽이 다른 쪽의 조상/자손이고 거리 ≤ 2이면 같은 범주다.
 - **데이터셋별로 범주 대응표를 따로 둔다**: `specs/cwe/benchmark-java.yaml`(11개 범주), `specs/cwe/benchmark-python.yaml`(14개 범주 ✅), `specs/cwe/juliet.yaml`.
-- 고정 후보는 **CWE 4.21(Schema 7.x)과 CWE 5.0(Schema 8.0)**이다. 둘 다 2026-10-28 발표 ✅. v0.1에서 파서 호환성을 보고 정한다. 버전을 바꿀 때는 정규화 회귀 테스트(대응표의 모든 쌍에 대해 같은 범주 판정이 유지되는지)를 돌리고 차이를 보고한다.
+- 고정 후보는 **CWE 4.21(Schema 7.x)과 CWE 5.0(Schema 8.0)**이다. 둘 다 2026-10-28 발표 ✅. v0.1에서 파서 호환성을 보고 정한다.
+- **(v0.1 구현) v0.1은 CWE 4.21로 고정한다.** `cwec_v4.21.xml.zip`(SHA-256 `5225e2b4…718862`, XML `3bd5b7f8…6bdeb`, 스키마 `cwe_schema_v7.4.xsd`)을 내려받아 확인했다. `Weakness` 984개가 있고, `Related_Weakness Nature="ChildOf" View_ID="1000"`을 `CweGraph.from_xml`이 읽는다. CWE 5.0(Schema 8.0)은 내려받거나 파싱해 보지 않았다 ⚠️. 5.0으로 바꿀 때 파서와 정규화 회귀 테스트를 다시 돈다. 기본 매칭은 `exact`(범주 CWE와 같은 값만)이다. `same-category`(ChildOf 거리 ≤ 2)는 구현했지만 Benchmark 기본 채점에서는 쓰지 않는다. 이 선택은 정답 레이블을 바꾸므로 명세(`specs/cwe/benchmark-java.yaml`)에 고정한다. 버전을 바꿀 때는 정규화 회귀 테스트(대응표의 모든 쌍에 대해 같은 범주 판정이 유지되는지)를 돌리고 차이를 보고한다.
 
 ### 5.5 T2 우선순위 정답
 
@@ -390,6 +393,13 @@ v0 설계는 "같은 테스트 케이스 + 같은 범주"를 정답으로 썼다
 - **라인 보존**: 정제는 라인 수를 바꾸지 않는다(토큰은 같은 줄에서 바꾸고, 주석은 같은 줄 수의 빈 주석으로 바꾼다). 그래서 정제본에서 나온 결과 위치를 원본 위치로 그대로 대응시킬 수 있다.
 - **정제 전후 일치 검사**: 정제본도 컴파일되어야 하고, 같은 도구가 정제 전후에 같은 (파일 대응, 라인, 규칙) 결과를 내는지 검사한다. 서블릿 경로 변경처럼 도구 결과를 바꿀 수 있는 정제는 특히 확인한다. 결과가 바뀐 테스트 케이스는 빼고 목록을 공개한다.
 - 스캔은 정제본에 대해 한다.
+- **(v0.1 구현)** `sanitize/java.py`, 명세 `specs/sanitize/benchmark-java.yaml`.
+  - 주석은 "같은 줄 수의 빈 주석"이 아니라 **문자를 공백으로 바꾼다**(줄바꿈 유지). 라인과 열이 모두 보존된다.
+  - 테스트명은 `Case` + 12자리 숫자 불투명 ID로 바꾼다(파일 이름 포함). 16진수 ID는 `bad` 같은 단어를 만들 수 있어 숫자만 쓴다. 테스트명 패턴이 불투명 ID와 겹치면 실행을 거부한다.
+  - 정규식 규칙은 주석을 지운 코드에 적용한다. `where: string` 규칙은 **문자열 리터럴 안에만** 적용한다. 그래서 `javax.crypto` 같은 식별자는 그대로 두고 진단 문자열(`"Problem executing crypto - ... Test Case"`)의 범주 이름과 `Test Case`만 바꾼다.
+  - 단서 탐지는 **엄격(strict)**과 **참고(advisory)**로 나눈다. DoD의 "0건"은 엄격 단서(테스트명 패턴, `/<범주>-NN` 경로, `testcode`, `CWE-<번호>`)에 적용한다. 참고 단서(`vuln|safe|good|bad|flaw|fixed` 어휘, 문자열 속 범주 이름, 문자열 속 true/false)는 일반 코드에도 나오므로 건수를 보고하고 사람이 본 뒤 규칙을 정한다.
+  - **실데이터 결과**(BenchmarkJava 1.2, 커밋 `10dfcc54`, 2026-11-29): 2,740개 파일, 라인 수 불일치 0, 엄격 단서 0건이다. 규칙 적중은 테스트명 8,932, 서블릿 범주 경로 2,956, `testcode` 2,740, 진단 문자열 범주 이름 3,088, `Test Case` 1,654건이다. 남은 참고 단서는 1,984건이다. 대부분 데이터 흐름의 일부인 문자열 상수(`"safe"`, `"moresafe"`, `"alsosafe"`, `"safe!"`, `" SafeStuff"`)와 `BadPaddingException`, 쿠키 진단 문자열의 true/false다. 문자열 상수를 바꾸면 프로그램 의미가 달라질 수 있어 v0.1에서는 두고, LLM 방법을 넣는 v0.3 전에 처리 방식을 정한다 ⚠️.
+  - **v0.1에서 못 한 것**: 정제본 컴파일 검사와 정제 전후 스캔 결과 일치 검사. 구현 환경에 JDK, Maven, SpotBugs가 없었다. `results.json`에 "not performed in v0.1"로 표시한다.
 
 **분할 (누수 통제)**
 
@@ -397,6 +407,14 @@ v0 설계는 "같은 테스트 케이스 + 같은 범주"를 정답으로 썼다
 - **근접 중복 검사**: 정제본 기준으로 정규화 코드 해시와 토큰 n-gram Jaccard 유사도(임계값은 v0.1에서 분포를 보고 정함)를 계산한다. dev–test 사이의 근접 중복 쌍 수를 분할 명세에 기록하고, 임계값을 넘는 쌍은 같은 쪽으로 옮긴다.
 - `dev`(공개, 프롬프트 튜닝, 규칙 사전확률과 특징 기반 모델 학습, 임계값 결정) / `test`(최종 보고) / `heldout`(일부 범주·CWE 전체를 빼 둔 세트, RQ5).
 - 분할 단위, 시드, 누수 검사 결과는 `specs/splits/README.md`에 적는다.
+- **(v0.1 구현)** `split/groups.py`, 명세 `specs/groups/benchmark-java.yaml`.
+  - 정제본에서 정규식 목록으로 정적 서명(소스 API, 싱크 API, 전파 태그)을 뽑는다. 목록은 BenchmarkJava의 API 출현 빈도를 세어 작성했다.
+  - 기본 그룹 키는 (범주, 소스, 싱크)다. 설계의 대체안(범주 × 싱크)에 소스를 더했다.
+  - 분할은 범주로 층화하고 시드 해시 순서로 그룹을 배정한다.
+  - 근접 중복은 같은 범주 안, 다른 그룹 사이의 토큰 5-gram Jaccard로 찾는다. 임계값 이상인 쌍의 그룹은 합친 뒤 다시 배정한다.
+  - 분할 기록은 `specs/splits/`가 아니라 실행 산출물 `results/<run_id>/split.json`(그리고 `atb split --out`)에 남긴다. 공개 분할 목록을 고정하는 일은 사전 등록(§2.1) 때 한다.
+  - **실데이터 결과**(시드 20261129, dev 비율 0.5): 그룹은 347개다. 크기는 1~56이고 중앙값은 6이다. 싱크를 못 찾은 케이스는 0이다(XSS 13건 때문에 지역 `PrintWriter` 패턴을 추가했다). 임계값 0.9에서 근접 중복 쌍은 2쌍이었고 병합 뒤 그룹은 345개다. dev는 1,404건(181그룹), test는 1,336건(164그룹)이며, 분할을 가로지르는 근접 중복 쌍은 0이다.
+  - 다른 그룹과의 최대 유사도 분포는 p50 0.72, p90 0.81, p99 0.87이다. 템플릿 코드가 공통 뼈대를 공유하기 때문이다. 임계값 0.9는 잠정값이다. 서명이 실제 템플릿과 얼마나 맞는지는 검증하지 않았다 🔶. 그래서 사전 등록 전에 표본을 사람이 보고 임계값과 그룹 키를 확정한다.
 
 **섭동 세트 (RQ5)**
 
@@ -487,7 +505,7 @@ KEEP_TP = TP_k + TP_r      KEEP_FP = FP_k + FP_r          R = TP_r + FP_r
 - 다중 비교: 확증 가설 집합 안에서 Holm 보정.
 - 동등성: TOST(두 단측 검정), 한계는 §2.1.
 - **최소 표본(사전 계산)**:
-  - TPLR ≤ τ를 주장하려면, 손실 0건일 때 95% 상한(3/n, rule of three)이 τ 이하가 되어야 한다. 따라서 **τ = 0.01은 test TP ≥ 300건, τ = 0.05는 ≥ 60건**이 필요하다. 클러스터 효과를 고려해 설계 효과(design effect)를 v0.1 dev 데이터로 추정하고 그만큼 늘린다.
+  - TPLR ≤ τ를 주장하려면, 손실 0건일 때 95% 상한(3/n, rule of three)이 τ 이하가 되어야 한다. 따라서 **τ = 0.01은 test TP ≥ 300건, τ = 0.05는 ≥ 60건**이 필요하다. (v0.1 구현: 상한은 단측 Clopper–Pearson 정확 계산이다. 손실 0건일 때 정확한 최소 n은 τ = 0.01에서 299, τ = 0.05에서 59다. 3/n 기준은 이보다 1건씩 보수적이므로 계획 수치는 그대로 둔다.) 클러스터 효과를 고려해 설계 효과(design effect)를 v0.1 dev 데이터로 추정하고 그만큼 늘린다.
   - J 차이 0.05를 검출(검정력 0.8, α = 0.05)하는 데 필요한 결과 수는 dev 세트의 쌍체 차이 분산으로 사전 등록 때 계산한다(이항 분산 최댓값 기준으로는 쌍당 수백~천 건 규모가 예상됨 ⚠️ 실측 전).
   - 범주별 macro 지표는 범주 test TP와 FP가 각각 ≥ 20일 때만 계산한다. OWASP Benchmark Java의 작은 범주(xpathi 35건, ldapi 59건 ✅)는 분할 후 이 조건을 못 맞출 수 있으므로 "표본 부족"으로 따로 표시한다.
   - SCA 우선순위: test 양성(KEV 신규 등재) ≥ 30건. 못 미치면 판정 보류(H5).
@@ -551,6 +569,12 @@ ctx = { code_view: sanitized|perturbed|original (read-only), allowed_context: no
 
 - 모델: 상용 API 모델 1~2개 + 로컬 실행 가능한 오픈 가중치 모델 1~2개. 구체 모델은 v0.3에 정하고 모델 ID(스냅샷), 공시 학습 컷오프, 날짜, 매개변수를 기록한다.
 - 프롬프트는 버전 관리하고 해시로 식별한다. 튜닝과 임계값 결정은 dev에서만 한다.
+- **(v0.1 구현) T3 기준선 세부** (`triagers/rule.py`):
+  - 공통: 결정 임계값은 dev 점수의 인접한 서로 다른 값의 **중간점** 중에서 dev J를 최대로 하는 값이다. 동점이면 더 낮은 임계값(더 많이 keep)을 고른다. 개선이 없으면 모두 keep한다. 임계값을 dev 표본 그대로(교차 적합 없이) 고르므로 dev 성능은 낙관적이다. 보고는 test로만 한다.
+  - `fp-tool-level`: level 점수 none 0 < note 1 < warning 2 < error 3. p_tp를 내지 않는다.
+  - `fp-rule-prior`: p = (tp + a·m) / (n + a). (tool, rule_id)별 dev TP 수 tp와 결과 수 n, dev 전체 TP 비율 m, a = 2. dev에 없던 규칙은 m이다.
+  - `fp-feat-lr`: 특징은 규칙, CWE, level, 정적 서명(소스, 싱크, 전파 태그), 정제본의 호출 이름 집합, 파일 줄 수 구간, 흐름 길이 구간이다. dev에서 2회 이상 나온 특징만 쓴다. L2(λ = 1) 로지스틱 회귀를 배치 경사하강 300회로 학습한다(순수 Python, 결정론적). 파일·프로젝트 단위의 정답 비율을 담는 특징은 없다.
+  - `fp-multi-tool`과 LLM 방법은 v0.1에 없다. 존재하지 않는 방법 ID를 실험 파일에 쓰면 실행이 실패한다.
 - **튜닝 예산 공정성**: 기준선과 LLM 방법에 같은 dev 세트를 쓰고, 각 방법의 튜닝 시도 횟수(프롬프트 판본 수, 하이퍼파라미터 탐색 수)를 기록해 함께 보고한다.
 
 ### 7.3 실험 매트릭스와 비용 추정
@@ -676,6 +700,13 @@ appsec-triage-bench/
 └── results/ (gitignore; 공개 결과는 releases/로 승격)
 ```
 
+**v0.1에 실제로 있는 것 (v0.1 구현)**: 위 계획과 다른 점만 적는다.
+- 있음: `pyproject.toml`, `uv.lock`, `.python-version`, `.env_template`, `NOTICE`, `SECURITY.md`, `.github/workflows/ci.yml`.
+- `src/appsec_triage_bench/`에 있는 것: `cli.py`, `pipeline.py`, `manifest.py`, `report.py`, `model.py`, `cwe.py`, `util.py`, `datasets/fetch.py`, `normalize/sarif.py`, `gold/benchmark.py`, `sanitize/{javalex,java}.py`, `split/groups.py`, `triagers/rule.py`, `scoring/{fp,stats}.py`, `export/public_profile.py`, `schemas/*.json`.
+- `specs/`에 있는 것: `datasets/`, `standards/`, `sanitize/`, `groups/`, `cwe/benchmark-java.yaml`, `sarif/public-profile.yaml`. 그 밖에 `experiments/`, `examples/sample/`(합성 샘플), `scripts/make_sample_fixture.py`, `tests/`가 있다.
+- 아직 없음: `docker/`, `prereg/`, `scan/`, `osv/`, `triagers/llm/`, `probes/`, `docs/`, `CONTRIBUTING.md`, `CITATION.cff`, `specs/{tools,prompts,perturb,splits}/`, `specs/standards/VERSIONS`. 표준 버전은 `specs/standards/*.yaml`에 개별 명세로 둔다.
+- `specs/groups/`는 계획에 없던 것으로, 템플릿 그룹 서명 규칙을 담는다(§5.6).
+
 ## 9. 재현성
 
 ### 9.1 고정(pinning) 대상
@@ -715,9 +746,18 @@ appsec-triage-bench/
 
 ### 9.3 실행 매니페스트
 
-모든 실행은 `results/<run_id>/manifest.json`을 남긴다(위 고정값 전부, git 커밋(저장소 생성 후), 입력 해시, 명령, 시각, 호스트 정보, 외부 서비스 오류 기록). 보고서의 모든 수치는 run_id로 추적할 수 있어야 한다.
+모든 실행은 `results/<run_id>/manifest.json`을 남긴다(위 고정값 전부, git 커밋(저장소 생성 후), 입력 해시, 명령, 시각, 호스트 정보, 외부 서비스 오류 기록). (v0.1 구현: 호스트 정보는 OS와 CPU 아키텍처만 남긴다. 호스트 이름, 사용자 이름, 절대 경로는 공개 시 문제가 될 수 있어 넣지 않는다. 도구·DB 스냅샷·LLM 항목은 해당 기능이 생기면 채운다.) 보고서의 모든 수치는 run_id로 추적할 수 있어야 한다.
 
 ### 9.4 결정론
+
+- **(v0.1 구현)**
+  - `results.json`, `report.md`, `findings.jsonl`, `gold.jsonl`, `split.json`, `decisions/*.jsonl`, 공개 프로파일 SARIF는 같은 입력에서 바이트 단위로 같다.
+    - JSON은 키를 정렬하고, 실수는 소수 6자리로 반올림한다. NaN은 금지하고 N/A는 `null`로 쓴다.
+    - 난수는 `random.Random(seed)`와 SHA-256 기반 해시만 쓴다. Python 내장 `hash()`는 쓰지 않는다.
+  - 실행 시각, 플랫폼, git 커밋은 `manifest.json`에만 둔다.
+  - `run_id`는 실험·명세·SARIF·(있으면) SARIF 스키마의 해시, 검증된 데이터 해시, 패키지 버전, 패키지 코드 해시로 정한다.
+  - 2026-11-29 macOS arm64에서 Python 3.12.13, 3.13.15, 3.14.7로 샘플을 실행했다. 세 버전의 `results.json`이 바이트 단위로 같았다.
+  - CI는 Ubuntu에서 같은 실행을 두 번 돌려 바이트를 비교한다. 운영체제 간 비교는 아직 하지 않았다 ⚠️.
 
 - 정규화, 정답 생성, 규칙 기준선, 채점기는 같은 입력에 바이트 단위로 같은 출력(JSON 키 정렬)을 내야 한다. CI에서 고정 SARIF 픽스처로 검사한다.
 - 스캔 도구는 결정론적이라는 보장이 없다 ⚠️. 같은 설정으로 2회 스캔해 결과 집합 차이를 측정하고 보고한다. 트리아지 실험은 고정된 스캔 결과만 쓴다.
@@ -800,6 +840,29 @@ appsec-triage-bench/
 - SARIF 공개 프로파일 변환과 코드 잔존 검사.
 - 효과 크기·최소 표본 사전 계산(dev 기반) 후 `prereg/hypotheses-v0.1.md` 고정(해시 태그는 저장소 생성 후).
 - **DoD**: `atb run experiments/v0.1-fp-rule.yaml` 한 번으로 FPRR/TPLR/J/MCC 표(CI 포함)가 나오고, 같은 커밋에서 다시 실행하면 같은 수치가 나온다. 단서 탐지 0건, 정제 전후 결과 일치율이 보고된다.
+
+**v0.1 진행 상황 (2026-11-29, 패키지 0.1.0)**
+
+| 항목 | 상태 | 비고 |
+|---|---|---|
+| 데이터셋 레지스트리, fetch(SHA-256 검증) | ✅ 구현 | 파일·트리 해시가 기준이다. 아카이브 해시 불일치는 `--allow-archive-drift`로만 허용하고, 그때도 내용 해시는 모두 맞아야 한다. tar는 `filter="data"`, zip은 경로 탈출을 검사한다. BenchmarkJava 실제 내려받기·검증을 확인했다 |
+| OWASP Benchmark Java 빌드 | ⬜ 미구현 | 구현 환경에 JDK·Maven·Docker 데몬이 없었다 |
+| 정제 v0, 단서 자동 탐지 | ✅ 구현 | 실데이터에서 엄격 단서 0건, 라인 불일치 0(§5.6). 참고 단서 1,984건은 남김 |
+| 정제 전후 컴파일·결과 일치 검사 | ⬜ 미구현 | 빌드·스캔이 필요하다 |
+| 템플릿 그룹 추출, 그룹 분할, 근접 중복 검사 | ✅ 구현 (🔶 검증 전) | 실데이터 347그룹. 서명이 실제 템플릿과 맞는지는 사람 검토가 필요하다 |
+| SpotBugs+FindSecBugs 스캔 | ⬜ 미구현 | `atb scan` 없음. SARIF는 사용자가 만들어 넣는다 |
+| SARIF 검증·정규화(level/rank 기본값) | ✅ 구현 | 구조 검사는 항상, 공식 스키마 검증(draft-04)은 스키마를 받아 둔 경우에 한다. 합성 샘플 SARIF는 공식 스키마 검증 오류 0 |
+| 도구별 SARIF 필드 채움표(실제 출력으로 재확인) | ⬜ 미구현 | 소스 코드 기준 표(§4.3)만 있다 |
+| Benchmark 정답 매칭, CWE 대응표 | ✅ 구현 | 범주→CWE 11쌍을 CSV와 대조했다(범주마다 CWE가 하나뿐임) |
+| `fp-keep-all`, `fp-tool-level`, `fp-rule-prior`, `fp-feat-lr` | ✅ 구현 | §7.2 "(v0.1 구현)" |
+| §6.1 채점기, 클러스터 부트스트랩·순열 검정, Holm | ✅ 구현 | 손으로 계산한 값과 비교하는 단위 테스트 |
+| 실행 매니페스트, 결정론 CI(고정 픽스처) | ✅ 구현 | 픽스처는 공개 프로파일 SARIF가 아니라 **직접 만든 합성 SARIF**(가상 도구)다. 실제 도구 출력은 아직 없다 |
+| SARIF 공개 프로파일 변환, 코드 잔존 검사 | ✅ 구현 | 토큰 8-gram 잔존 검사 |
+| 효과 크기·최소 표본 계산, `prereg/hypotheses-v0.1.md` | ⬜ 미구현 | 실제 dev 결과(스캔)가 있어야 한다 |
+| 관련 연구 문서 `docs/related-work.md` | ⬜ 미구현 | §3.4에만 있다 |
+
+- 따라서 v0.1 DoD는 **아직 충족하지 않았다.** `atb run experiments/v0.1-fp-rule.yaml`은 SARIF 파일이 없으면 실행되지 않는다. 같은 파이프라인이 합성 샘플(`experiments/sample-fp-rule.yaml`)에서는 끝까지 돌고, 결과도 바이트 단위로 재현된다.
+- 남은 일은 순서대로 셋이다. (1) 도구 Dockerfile과 `atb build`/`atb scan`. (2) 실제 SARIF로 필드 채움표 재확인과 정제 전후 일치 검사. (3) dev 실행 후 표본 크기 계산과 사전 등록.
 
 ### v0.2: T1 중복 제거와 데이터 확대 — 약 8주
 - 구성적 섭동(§5.2b 표), 시점 간 정답, `dd-exact`/`dd-fp`/`dd-sarif-sdk`, Tracking Accuracy, Fingerprint Stability.
@@ -904,6 +967,13 @@ appsec-triage-bench/
 | Gemini 학습 컷오프 | models 페이지와 `gemini-4-argon` 모델 페이지에 표시 없음 | ⚠️ 공시 없음. §5.5 규칙대로 공개일을 상한으로 쓰고, v0.3 모델 선정 때 다시 확인 |
 | LLM 출력 소유·공개 조건 | Anthropic Commercial Terms §B "owns its Outputs", OpenAI Services Agreement §4.1 "owns all Output" + Sharing & Publication Policy(AI 역할 공개), Gemini API Additional Terms "won't claim ownership" | ✅ (보강, 원문 텍스트) |
 | OSF 등록 조건 | 약관(2026-11-15 갱신, `CenterForOpenScience/cos.io` TERMS_OF_USE.md)과 도움말: 계정 무료, embargo 최대 4년, 등록은 삭제 불가·철회만 가능(메타데이터 잔존), Projects는 2026-11-16부터 비활성화되고 사전 등록은 Registrations로 | ✅ (보강) |
+| (v0.1 구현) OWASP BenchmarkJava 고정 | `master` 커밋 `10dfcc54ad02dcfcb358b0ba4a0fef8c919a6d17`(2026-11-19 커밋), GitHub API `license.spdx_id` GPL-2.0. codeload tar.gz SHA-256 `9bd7f125…7d022f`(2026-11-29 내려받기), `expectedresults-1.2.csv` `1809f6a6…5d78e1`, `testcode/*.java` 2,740개 트리 해시 `5858e02b…b628d4`, `helpers/**/*.java` 21개 트리 해시 `8b273f4d…3406e` | ✅ (v0.1) |
+| (v0.1 구현) Benchmark 범주→CWE | CSV 2,740행에서 범주마다 CWE가 하나다: cmdi 78, crypto 327, hash 328, ldapi 90, pathtraver 22, securecookie 614, sqli 89, trustbound 501, weakrand 330, xpathi 643, xss 79 | ✅ (v0.1) |
+| (v0.1 구현) SARIF 2.1.0 JSON 스키마 파일 | `errata01/os/schemas/sarif-schema-2.1.0.json`, SHA-256 `c3b4bb2d…a2682e`, `$schema` draft-04 | ✅ (v0.1) |
+| (v0.1 구현) SARIF §3.27.10, §3.27.25 원문 | level 의사 코드와 rank 규칙을 원문 HTML에서 다시 읽었다. 의사 코드의 `ELSE` 위치 문제와 해석은 §5.1 | ✅ (v0.1) |
+| (v0.1 구현) CWE 4.21 XML | `cwec_v4.21.xml.zip` SHA-256 `5225e2b4…718862`, 압축 해제 XML `3bd5b7f8…6bdeb`, `Version="4.21" Date="2026-10-28"`, 스키마 `cwe_schema_v7.4.xsd` | ✅ (v0.1) |
+| (v0.1 구현) Python 의존성 라이선스 | uv.lock 15개 패키지의 설치 메타데이터(`License-Expression`/분류자, colorama는 PyPI JSON): 런타임은 전부 MIT, typing-extensions만 PSF-2.0. 목록은 `NOTICE` | ✅ (v0.1) |
+| (v0.1 구현) GitHub Actions 고정 | `actions/checkout` v7.0.1 = `3d3c42e5…`, `astral-sh/setup-uv` v10.4.0 = `1db35dd8…`(GitHub API 태그 참조) | ✅ (v0.1) |
 | 효과 크기·검정력 기반 표본 수 | 쌍체 차이의 분산이 필요하다. 이 값은 dev 데이터로 실제 실행해야 나오므로 웹 출처로는 확인할 수 없다 | ⚠️ → v0.1 사전 등록 전(dev 실행 후) |
 | Benchmark 정답 CSV 유래 레이블 배포, GPL 코드 위치 정보 배포 | 법적 해석 필요. 라이선스 원문은 확인했지만 "파생 레이블·위치 정보가 저작물의 일부인가"는 웹 사실 확인으로 정할 수 없다 | ⚖️ → 정답 파일 공개 결정 전(v0.2, §15-6) |
 | CodeQL을 로컬 사본·Juliet에 자동 실행하는 것이 학술 연구 조항에 드는지, CodeQL 결과 공개 | 법적 해석 필요. 약관 원문은 확인했지만 "학술 연구"의 범위는 약관에 정의가 없다 | ⚖️ → 공개 층 편입 재검토 전(v0.6, §15-2) |
@@ -914,7 +984,7 @@ appsec-triage-bench/
 1. 공개 층 SAST 도구가 언어마다 1개뿐일 때 도구 간 dedup(T1a)을 어떻게 확증 판정할 것인가? Cppcheck, Flawfinder, PMD(BSD 계열 ✅, 보안 규칙 수는 v0.2에 확인) 외에 OSI 라이선스이면서 규칙이 내장된 보안 SAST 도구가 더 있는가?
 2. CodeQL "학술 연구" 조항의 적용 범위에 대한 법률 검토를 어떻게 받을 것인가(OSS 법률 지원 단체 등)?
 3. `review` 출력을 이진 채점에서 `keep`으로 보는 것이 적절한가? Triage Cost의 λ 기본값은?
-4. CWE 고정 버전: 4.21인가, 5.0인가?
+4. CWE 고정 버전: 4.21인가, 5.0인가? → v0.1은 4.21로 고정했다(§5.4). 5.0 전환은 파서 확인 후 결정한다.
 5. SCA 도달 가능성 정답을 공개적으로 만들 현실적인 방법이 있는가?
 6. 정답 파일(위치 + 레이블)을 공개할 것인가, 로컬 생성만 지원할 것인가?
 7. 모델 학습 컷오프를 공시하지 않는 모델을 평가 대상에 넣을 것인가?
