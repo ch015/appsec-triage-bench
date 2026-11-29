@@ -101,7 +101,7 @@ SAST(정적 분석)와 SCA(의존성 취약점 분석) 도구가 낸 결과(SARI
 | 벤치마크 | NIST SARD Juliet 1.3 | C/C++ #112, Java #111. 둘 다 미국 내 저작권 비대상 + 해외 권리 CC0 1.0 | ✅ (SARD 원문) |
 | 데이터셋 | CVEfixes v1.0.8 | 수정 커밋 기반 취약점 데이터. 2024-07-23까지의 CVE. 코드 MIT, 데이터 CC BY 4.0 | ✅ (README) |
 | 데이터셋 | GitHub Advisory Database | OSV 형식, CC-BY-4.0, `github-reviewed`/`unreviewed` 구분 | ✅ |
-| 도구 | Microsoft SARIF SDK / Multitool | MIT. 저장소에 `Test.EndToEnd.Baselining`이 있음 → 시점 간 dedup 외부 기준선 후보. 기능 범위 ⚠️ | ✅(라이선스, 디렉터리) |
+| 도구 | Microsoft SARIF SDK / Multitool | MIT. `docs/multitool-usage.md`에 따르면 `match-results-forward`가 "Match Results run over run to identify New, Absent, and Unchanged Results"를 한다 → 시점 간 dedup 외부 기준선(`dd-sarif-sdk`). 매칭 알고리즘 내부(어떤 속성을 어떤 순서로 비교하는지)는 문서에 없다 🔶 → v0.2에 고정 픽스처로 동작을 관찰하고 소스를 읽어 기록 | ✅(라이선스, 기능) / 🔶(알고리즘) |
 | 선행 연구 | Chen et al., "Utilizing Precise and Complete Code Context to Guide LLM in Automatic False Positive Mitigation" (arXiv 2411.03079, 2024-11) | LLM4FPM 프레임워크 제안. 확장 코드 속성 그래프 슬라이싱. 초록에 Juliet F1 > 99% | ✅ (초록) |
 | 선행 연구 | Iranmanesh et al., "ZeroFalse: Improving Precision in Static Analysis with LLMs" (arXiv 2510.02534, 2025-10) | 분석기 출력 + 흐름 추적 + CWE 지식을 LLM에 제공. 초록에 OWASP Java Benchmark F1 0.912 | ✅ (초록) |
 | 선행 연구 | Wagner et al., "Towards Effective Complementary Security Analysis using Large Language Models" (arXiv 2506.16899, 2025-06) | OWASP Benchmark v1.2 + 실제 프로젝트. TP를 잃지 않고 FP를 얼마나 줄이는지 평가 | ✅ (초록) |
@@ -130,8 +130,16 @@ SAST(정적 분석)와 SCA(의존성 취약점 분석) 도구가 낸 결과(SARI
 세부 주의사항:
 
 - ✅ OWASP Benchmark Java 소스에는 범주가 들어간 서블릿 경로(`@WebServlet(value = "/pathtraver-00/BenchmarkTest00001")`)가 있다. `src/main/webapp/` 아래에도 범주 이름의 디렉터리(`cmdi-00`, `crypto-00`, `hash-00` 등)와 `*-Index.html`이 있다. 모두 §5.6 정제 대상이다.
-- ⚠️ OWASP Benchmark가 소스·전파·싱크 조합의 템플릿으로 생성되었다는 것은 일반 지식이다. v0.1 데이터 조사에서 테스트 케이스별 (소스 유형, 싱크 API)를 정적으로 추출해 그룹을 만든다(§5.6).
-- ⚠️ Juliet의 단서(`bad`/`good*` 함수명, `FLAW`/`FIX`/`POTENTIAL FLAW` 주석, `OMITBAD`/`OMITGOOD` 매크로, 파일명의 CWE 번호) 형식은 일반 지식이다. v0.2 데이터 조사에서 확인한다.
+- 🔶 OWASP Benchmark의 생성 방식.
+  - 확인된 것 ✅: 표본 파일 3개(`BenchmarkTest00001/00002/00100.java`)가 "소스(쿠키 등) → `param` → 전파(`bar`, 예: Map put/get) → 싱크" 구조를 보인다. 공식 설명은 "Each test case in Benchmark has a single intentional CWE"이다.
+  - 확인되지 않은 것: README와 프로젝트 페이지(2026-11-29 확인)에 템플릿 생성기나 템플릿 목록에 대한 공개 설명이 없다. 그래서 "템플릿 생성"이라는 구조 자체는 🔶로 둔다.
+  - **다음 확인(v0.1 데이터 조사)**: 2,740개 파일 전부에서 (소스 유형, 전파 패턴, 싱크 API)를 정적으로 추출한다. 군집이 뚜렷하지 않으면 범주×싱크 API 그룹으로 대체한다(§5.6).
+- ✅ Juliet 단서 형식. SARD #111 zip(SHA-256 `d985f417…347e60`)과 #112 zip(`ada9d7e1…688f38eb`)을 2026-11-29에 내려받아 원본 파일로 확인했다.
+  - **Java 머리 주석**: `src/testcases`의 `.java` 파일 46,064개 모두에 `TEMPLATE GENERATED TESTCASE FILE`, `Label Definition File:`, `Template File:`, `Flow Variant:`가 있다. 템플릿은 175종이다(예: `sources-sinks-01.tmpl.java`).
+  - **정답이 주석에 들어 있다**: `@description` 블록에 `CWE: 89 SQL Injection`, `BadSource:`, `GoodSource:`, `BadSink`, `GoodSink`가 적혀 있다.
+  - **Java 함수명과 주석**: 함수명은 `bad()`, `good()`, `goodG2B()`, `goodB2G()`이다. 주석이 든 파일 수는 `/* POTENTIAL FLAW` 38,482개, `/* FIX` 36,722개, `/* FLAW` 2,688개, `INCIDENTAL` 13,038개다.
+  - **C/C++**: 같은 머리 주석이 있다. 함수명은 `<케이스명>_bad()`, `static void goodG2B()`이고, `#ifndef OMITBAD`, `#ifndef OMITGOOD`, `#ifdef INCLUDEMAIN`이 있다. `OMITBAD`는 Java 파일에는 없다(0개).
+  - **빌드 파일**: Java 배포본에는 Ant `build.xml`이 최상위와 CWE 디렉터리마다 있다 ✅. C/C++ 테스트 케이스 디렉터리에도 빌드 관련 파일이 있지만 종류는 구분하지 않았다 🔶(v0.2에 확인).
 - ⚖️ CVEfixes와 post-cutoff 세트의 코드는 원 프로젝트 라이선스(GPL 포함 가능)를 따른다. 본 저장소에는 코드 조각을 넣지 않고 (저장소, 커밋 SHA, 경로, 라인 범위)만 배포한다.
 
 ### 4.2 SCA 대상과 취약점 데이터
@@ -162,9 +170,9 @@ SCA 대상 프로젝트 선정 원칙(v0.3에서 확정): (1) OSI 승인 라이�
 | SpotBugs | `spotbugs/spotbugs` | LGPL-2.1 | ✅ | 4.10.5 (2026-10-12) | 공개 | SAST(Java, 바이트코드 필요) |
 | Find Security Bugs | `find-sec-bugs/find-sec-bugs` | LGPL-3.0 | ✅ | 1.14.0 (2025-06-17) | 공개 | SpotBugs 보안 플러그인(규칙 내장) |
 | Bandit | `PyCQA/bandit` | Apache-2.0 | ✅ | 1.9.4 (2026-02-25) | 공개 | SAST(Python, 규칙 내장) |
-| Cppcheck | `cppcheck-opensource/cppcheck` | GPL-3.0 | ✅ | ⚠️ (미조회) | 공개 후보 | Juliet C/C++(빌드 불필요). 보안 검사 범위 ⚠️ |
-| Flawfinder | `david-a-wheeler/flawfinder` | GPL-2.0 | ✅ | ⚠️ (미조회) | 공개 후보 | Juliet C/C++(빌드 불필요, 패턴 기반) |
-| PMD | `pmd/pmd` | GitHub API NOASSERTION | ⚠️ | — | 미정 | 보안 규칙이 적음. 라이선스 확인 후 검토 |
+| Cppcheck | `cppcheck-opensource/cppcheck`(`danmar/cppcheck`에서 이전) | GPL-3.0 | ✅ | 2.22.0 (2026-09-19) ✅ | 공개 후보 | Juliet C/C++(빌드 불필요). CWE별 검사 범위 ⚠️ → v0.2에 Juliet CWE 부분집합으로 실측(문서에 CWE별 목록이 없음) |
+| Flawfinder | `david-a-wheeler/flawfinder` | GPL-2.0(PyPI `GPL-2.0+`) | ✅ | 2.0.20 (PyPI 2026-05-17) ✅ | 공개 후보 | Juliet C/C++(빌드 불필요, 패턴 기반). 검사 범위는 Cppcheck와 같이 v0.2 실측 |
+| PMD | `pmd/pmd` | `LICENSE` 원문: InfoEther BSD 계열 라이선스(문서에 DARPA 지원 고지 조항 포함) + Apache-2.0 본문 병기 ✅. GitHub API는 NOASSERTION | ✅ | 7.30.0 (2026-11-27) ✅ | 공개 후보(고지 조항 준수) | 보안 규칙이 적다. v0.2에 Java 보안 규칙 수를 세고 도입 여부를 정함 |
 | CodeQL CLI | `github/codeql-cli-binaries` | GitHub CodeQL Terms and Conditions(비 OSI, 사용자 단위 라이선스) | ✅ (약관 원문) | v2.27.6 (2026-11-24) | **로컬** | SAST. 아래 약관 해석 참조 |
 | CodeQL 쿼리 | `github/codeql` | MIT | ✅ | — | 로컬(CLI에 종속) | 위 |
 | Semgrep CE (엔진) | `semgrep/semgrep` | LGPL-2.1 | ✅ | v1.187.0 (2026-11-24) | — | 엔진 자체는 문제 없음. 규칙이 문제 |
@@ -191,7 +199,24 @@ SCA 대상 프로젝트 선정 원칙(v0.3에서 확정): (1) OSI 승인 라이�
 3. CodeQL은 로컬 층 선택 어댑터로만 둔다. 사용자가 약관에 동의하고 직접 받은 CodeQL 바이너리를 지정하면 쓴다. CodeQL이 들어간 컨테이너 이미지는 만들지도 배포하지도 않는다. 공개 CI에서는 CodeQL을 실행하지 않는다.
 4. 법률 검토 결과 학술 연구 조항으로 허용된다고 판단되면 v0.6 이후 공개 층 편입을 다시 검토한다.
 
-- ⚠️ 각 도구가 SARIF를 출력하는지, `partialFingerprints`/`fingerprints`/`codeFlows`/`rank`를 채우는지는 아직 확인하지 않았다. v0.1 데이터 조사에서 도구별 **"SARIF 필드 채움표"**를 만든다(DoD). 공개 층 도구 중 `partialFingerprints`를 채우는 도구가 없으면, H1a는 SARIF SDK가 계산한 지문 또는 본 프로젝트가 Appendix B 권고대로 계산한 지문으로 검증하고, 사전 등록 전에 그 사실을 적는다.
+**SARIF 필드 채움표 (소스 코드 기준)**
+
+2026-11-29에 각 저장소 기본 브랜치에 있는 SARIF 출력 코드를 읽고 확인했다. 착수 시 고정 버전에서 실제 출력으로 다시 확인한다(v0.1 DoD).
+
+| 도구 | SARIF 출력 코드 | `fingerprints` | `partialFingerprints` | `codeFlows` | `rank` | 코드 조각 | CWE 표현 |
+|---|---|---|---|---|---|---|---|
+| SpotBugs | `sarif/SarifBugReporter.java`, `Result.java` | 없음 | 없음 | 없음 | 없음 | 없음 | 규칙 `relationships` + `taxa`(CWE 분류 체계) |
+| Bandit | `bandit/formatters/sarif.py` | 없음 | 없음 | 없음 | 없음 | **`region.snippet`, `contextRegion.snippet` 있음** | 규칙 속성. 결과 속성에 `issue_confidence`, `issue_severity` |
+| OSV-Scanner | `internal/output/sarif.go` | 있음(취약점 ID + lockfile 경로 + 패키지) | `primaryLocationLineHash` | 없음 | 없음 | 없음 | — |
+| Trivy | `pkg/report/sarif.go` | 없음 | 없음 | 없음 | 없음 | 없음 | 규칙 속성(CVSS 등). `level`은 심각도에서 변환 |
+| Grype | `grype/presenter/sarif/presenter.go` | 없음 | `primaryLocationLineHash` = sha256(유형, 이름, 버전, 경로) + `":1"`(라인 정보 없음) | 없음 | 없음 | 없음 | — |
+| Dependency-Check | `templates/sarifReport.vsl` | 없음 | `vulnerabilityHash` = MD5(취약점 이름) | 없음 | 없음 | 없음 | — (`level`은 항상 `"warning"`) |
+| pip-audit | **SARIF 출력 없음**. 형식은 columns, json, cyclonedx-json, cyclonedx-xml, markdown(README) | — | — | — | — | — | JSON을 내부 모델로 바로 변환 |
+
+여기서 나오는 설계 결론은 세 가지다.
+- **공개 층 SAST 도구(SpotBugs, Bandit)는 지문을 채우지 않는다.** 그래서 H1a(시점 간 매칭)는 본 프로젝트가 Appendix B 권고대로 계산한 지문과 SARIF SDK `match-results-forward`로 검증한다. 이 사실을 사전 등록 문서에 적는다.
+- SCA 도구의 지문은 도구마다 키와 구성 요소가 다르다. 그래서 지문 비교는 같은 도구 안에서만 한다(§12).
+- Bandit은 코드 조각을 출력한다. 따라서 공개 프로파일 변환(§4.5-4)이 필수다.
 - SpotBugs/FindSecBugs는 바이트코드가 필요하다. OWASP Benchmark Java는 Maven 프로젝트(pom.xml ✅)이므로 한 번 빌드해 고정한다. 정제본도 빌드해야 하므로 정제는 컴파일 가능성을 유지해야 한다(§5.6).
 - 도구 버전은 착수 시점에 고정하고(§9), 위 "작성일 최신"은 참고 값이다.
 
@@ -300,7 +325,7 @@ v0 설계는 "같은 테스트 케이스 + 같은 범주"를 정답으로 썼다
 | 출처 | 결과 → 정답 매칭 규칙 | 정답 강도 |
 |---|---|---|
 | OWASP Benchmark | 결과 위치 파일 = 테스트 케이스 파일이고, 결과 CWE(정규화)가 CSV 범주의 CWE와 같으면 CSV의 `real vulnerability` 값을 레이블로 쓴다. CWE가 다르면 `incidental`(기본 채점에서 빼고 따로 보고) | 강함. 단 **CSV에는 라인 정보가 없어서**, 정답 케이스 안의 엉뚱한 라인(취약하지 않은 싱크)을 지적한 결과도 TP가 된다. 표본 검토로 "위치 오류 TP" 비율을 추정해 보고한다 |
-| Juliet | 결과 위치가 `bad` 변형 함수 안이고 CWE가 테스트 케이스 CWE와 같으면 TP, `good*` 변형 안이면 FP. 그 밖은 `incidental` | 강함 ⚠️(구조 확인 전). 함수명 단서는 정제 후 매핑 기록으로 판정한다 |
+| Juliet | 결과 위치가 `bad` 변형 함수 안이고 CWE가 테스트 케이스 CWE와 같으면 TP, `good*` 변형 안이면 FP. 그 밖은 `incidental` | 강함. 함수 구조(`bad`, `good`, `goodG2B`, `goodB2G`)와 머리 주석의 CWE는 원본 파일로 확인했다 ✅(§4.1). 정제 뒤에는 정제 전에 남긴 매핑 기록으로 판정한다 |
 | CVEfixes / post-cutoff | 취약 커밋(수정 직전)을 스캔한다. 결과가 수정 커밋이 바꾼 메서드 안에 있고, CWE가 CVE의 CWE와 같거나 같은 범주이고, 수정 커밋 스캔에서 그 결과가 사라지면 **probable-TP**. 수정이 바꾸지 않은 코드의 결과는 **unknown**(채점 제외) | 약함 |
 | 사람 검토 | probable-TP와 unknown 중 층화 표본을 2인이 독립 레이블(TP/FP/불확실) | 중간 |
 | SCA 버전 판정 | 도구가 보고한 (패키지, 버전, 취약점)에 대해 고정 GHSA 스냅샷의 `affected[].ranges`(type `SEMVER`/`ECOSYSTEM`/`GIT` ✅)와 `versions`로 영향 여부를 다시 계산한다. 영향 밖이면 FP. 단, 도구 DB 스냅샷 시점과 GHSA 스냅샷 시점이 다르면 해당 결과에 **`data-skew`** 레이블을 붙이고 기본 채점에서 뺀다(§9.1) | 결정론적 오라클(스냅샷 기준) |
@@ -333,7 +358,12 @@ v0 설계는 "같은 테스트 케이스 + 같은 범주"를 정답으로 썼다
 - 트리아지 방법에 코드를 보여 줄 때 정답을 드러내는 단서를 지운 **정제 뷰**를 쓴다.
 - 정제 대상(최소 목록):
   - OWASP Benchmark: 테스트명(`BenchmarkTest#####`, CSV 키), **서블릿 경로의 범주 문자열**(`@WebServlet(value = "/pathtraver-00/...")` ✅), **`src/main/webapp/` 아래 범주 이름 디렉터리와 HTML 파일 이름**(`cmdi-00/`, `crypto-Index.html` 등 ✅), 패키지 경로의 `testcode`.
-  - Juliet: 함수명(`bad`, `good*`), `FLAW`/`FIX`/`POTENTIAL FLAW` 주석, `OMITBAD`/`OMITGOOD` 매크로, 파일·디렉터리 이름의 CWE 번호와 변형 번호 ⚠️(형식 확인 후 확정).
+  - Juliet ✅(§4.1에서 원본 확인):
+    - 머리 주석 전체: `TEMPLATE GENERATED TESTCASE FILE`, `Label Definition File:`, `Template File:`, `@description`의 `CWE:`·`BadSource:`·`GoodSource:`·`BadSink`·`GoodSink`, `Flow Variant:`
+    - 함수명: `bad`, `good`, `goodG2B`, `goodB2G`, C의 `<케이스명>_bad`
+    - 주석: `FLAW`, `POTENTIAL FLAW`, `FIX`, `INCIDENTAL`
+    - C/C++ 매크로: `OMITBAD`, `OMITGOOD`, `INCLUDEMAIN`
+    - 파일·디렉터리·패키지 이름에 든 CWE 번호, 이름, 변형 번호
   - CVEfixes / post-cutoff: 커밋 메시지, CVE/GHSA ID, 브랜치·태그 이름, 이슈 링크.
 - **단서 후보 자동 탐지**: 정제 후 코드에서 범주 문자열, CWE 번호, `vuln`/`safe`/`good`/`bad`/`true`/`false` 같은 어휘, 정답 CSV의 키를 grep한다. 0건이 될 때까지 규칙을 보강한다(v0.1 DoD).
 - **라인 보존**: 정제는 라인 수를 바꾸지 않는다(토큰은 같은 줄에서 바꾸고, 주석은 같은 줄 수의 빈 주석으로 바꾼다). 그래서 정제본에서 나온 결과 위치를 원본 위치로 그대로 대응시킬 수 있다.
@@ -342,7 +372,7 @@ v0 설계는 "같은 테스트 케이스 + 같은 범주"를 정답으로 썼다
 
 **분할 (누수 통제)**
 
-- **그룹 분할**: 결과 단위가 아니라 **템플릿 그룹** 단위로 나눈다. OWASP Benchmark는 테스트 케이스별 (범주, 소스 유형, 싱크 API, 전파 패턴)을 정적으로 추출해 그룹을 만든다 ⚠️(추출 가능성은 v0.1 데이터 조사에서 확인). 같은 그룹은 dev와 test 중 한쪽에만 들어간다. Juliet은 (CWE, 흐름 변형 번호)를 그룹으로 한다.
+- **그룹 분할**: 결과 단위가 아니라 **템플릿 그룹** 단위로 나눈다. OWASP Benchmark는 테스트 케이스별 (범주, 소스 유형, 싱크 API, 전파 패턴)을 정적으로 추출해 그룹을 만든다 🔶(템플릿 구조의 공개 설명이 없다. 추출 가능성은 v0.1 데이터 조사에서 확인한다, §4.1). 같은 그룹은 dev와 test 중 한쪽에만 들어간다. Juliet은 머리 주석의 (CWE, `Template File`)을 그룹으로 한다 ✅(Java 템플릿 175종). 흐름 변형 번호는 층화 변수로 쓴다.
 - **근접 중복 검사**: 정제본 기준으로 정규화 코드 해시와 토큰 n-gram Jaccard 유사도(임계값은 v0.1에서 분포를 보고 정함)를 계산한다. dev–test 사이의 근접 중복 쌍 수를 분할 명세에 기록하고, 임계값을 넘는 쌍은 같은 쪽으로 옮긴다.
 - `dev`(공개, 프롬프트 튜닝, 규칙 사전확률과 특징 기반 모델 학습, 임계값 결정) / `test`(최종 보고) / `heldout`(일부 범주·CWE 전체를 빼 둔 세트, RQ5).
 - 분할 단위, 시드, 누수 검사 결과는 `specs/splits/README.md`에 적는다.
@@ -465,7 +495,7 @@ ctx = { code_view: sanitized|perturbed|original (read-only), allowed_context: no
 | `dd-exact` | 규칙 | (tool, rule_id, uri, start_line) 완전 일치 |
 | `dd-fp` | 규칙 | SARIF `fingerprints` → `partialFingerprints` → Appendix B 방식 지문(도구, 규칙 ID, 경로, 라인 제외 내용 해시) 순서로 사용 |
 | `dd-loc-cwe` | 규칙 | 같은 파일, 라인 거리 ≤ w(dev에서 결정), CWE 정규화 일치 → 도구 간 |
-| `dd-sarif-sdk` | 외부 | SARIF SDK의 결과 매칭(시점 간) ⚠️ 기능 확인 후 |
+| `dd-sarif-sdk` | 외부 | SARIF SDK `match-results-forward`(New/Absent/Unchanged ✅). 매칭 알고리즘 세부는 v0.2에 관찰 🔶 |
 | `dd-tool-alias` | 규칙(SCA) | 도구가 출력에 담은 ID·alias만으로 합집합-찾기 + purl 정규화 |
 | `dd-embed` | ML | 결과 메시지 + 코드 창 임베딩, 블로킹 후 거리 임계 클러스터링 |
 | `dd-llm-pair` | LLM | `dd-loc-cwe` 블로킹으로 후보 쌍을 만들고 LLM이 같은 문제인지 판정 → 연결 요소 |
@@ -654,8 +684,8 @@ appsec-triage-bench/
 | OSV 처리 | OSV 스키마 JSON ✅. 버전 범위 평가는 생태계별 버전 규칙이 필요하다. PyPI는 `packaging`, SemVer는 별도 라이브러리, Maven은 자체 구현 또는 검증된 라이브러리 ⚠️(선택은 v0.3) |
 | 도구 실행 | 분석 도구는 Java, OCaml, Go, C++ 등으로 만들어져 있어 어차피 별도 프로세스·컨테이너로 실행한다 |
 | LLM 연동 | 주요 제공자 SDK와 로컬 추론 서버 클라이언트가 Python을 1급으로 지원한다(일반 지식) |
-| 분석과 통계 | 부트스트랩, 순열 검정, TOST, 순위 지표, 로지스틱 회귀(polars/duckdb, numpy, scipy, scikit-learn 후보 ⚠️ 라이선스 확인) |
-| 코드 정제 | 언어별 파서가 필요하다. tree-sitter Python 바인딩 후보 ⚠️(라이선스와 문법 패키지 버전 확인 필요) |
+| 분석과 통계 | 부트스트랩, 순열 검정, TOST, 순위 지표, 로지스틱 회귀. 후보 라이선스 ✅(2026-11-29, GitHub API·LICENSE 원문): polars MIT(py-2.2.0), duckdb MIT(v2.0.1), numpy BSD-3-Clause(`LICENSE.txt`, v2.5.5. API 표시는 NOASSERTION), scipy BSD-3-Clause(v1.18.1), scikit-learn BSD-3-Clause(1.9.1) |
+| 코드 정제 | 언어별 파서가 필요하다. tree-sitter MIT(v0.27.2), `py-tree-sitter` MIT(v0.27.0), `tree-sitter-java`·`tree-sitter-python` MIT ✅. 문법 패키지 버전은 착수 시 `uv.lock`으로 고정 |
 | 기여 장벽 | 보안 연구자에게 익숙하다 |
 
 검토했지만 고르지 않은 대안:
@@ -766,7 +796,7 @@ appsec-triage-bench/
 | SARIF baselineState `updated` 정의 | 두 실행 모두에서 탐지되었고 "도구가 중요하다고 보는 방식으로" 바뀐 결과 | ✅ (v1 재확인) |
 | SARIF rank 기본값 절차 | kind = fail이고 rank가 없으면 level과 같은 절차("warning" 대신 -1.0). 그래도 없으면 -1.0. kind ≠ fail이면 rank 없어야 함 | ✅ (v1 재확인) |
 | SARIF Appendix B 내용 | 지문에 도구 이름·규칙 ID·파일 경로 사용 권고(SHOULD), partialFingerprints 반영 권고, 절대 라인 번호 사용 금지 권고(SHOULD NOT) | ✅ (v1, 원문 텍스트 검색) |
-| SARIF §3.49/3.50/3.14.3 본문 | 제목만 확인 | ⚠️ |
+| SARIF §3.14.3 / §3.49 / §3.50 본문 | §3.14.3: `run.automationDetails`는 runAutomationDetails(§3.17). `baselineGuid`(§3.14.5)가 있으면 `baselineState`는 그 실행을 기준으로 계산(SHALL). §3.49.3: 규칙 `id`는 안정적이어야 하고(SHALL) 불투명하기를 권고(SHOULD). §3.49.14: `defaultConfiguration`이 없으면 §3.50 기본값. §3.49.15: `relationships`(§3.53, CWE 연결에 쓰임). §3.50.2 `enabled` 기본 true, §3.50.3 `level` 기본 "warning", §3.50.4 `rank` 기본 -1.0. 결과에 level/rank가 없으면 규칙의 값을 쓴다 | ✅ (보강, 원문 텍스트) |
 | SARIF 명세 저장소 라이선스 | OASIS IPR Policy, RF on RAND Terms Mode | ✅ |
 | OSV Schema 최신 | 1.9.2 (2026-10-13), `ossf/osv-schema` Apache-2.0 | ✅ |
 | OSV 관계 의미 | aliases "should be considered" 대칭·전이, upstream 전이·비대칭, related 대칭·비전이 | ✅ (`docs/schema.md`) |
@@ -775,11 +805,11 @@ appsec-triage-bench/
 | OWASP Benchmark Java 단서 | `BenchmarkTest00001.java` 27행 `@WebServlet(value = "/pathtraver-00/BenchmarkTest00001")`, `src/main/webapp/`에 `cmdi-00`, `crypto-Index.html` 등 | ✅ (v1) |
 | OWASP Benchmark Python | GPL-3.0, CSV 1,230건(true 452 / false 778), **14개 범주**(16~326) | ✅ (v1 집계) |
 | OWASP Benchmark 점수 | Youden 지수(TPR − FPR)를 0~100으로 정규화 | ✅ (v1, OWASP Scoring 탭) |
-| OWASP Benchmark 템플릿 생성 구조 | 일반 지식 | ⚠️ |
+| OWASP Benchmark 템플릿 생성 구조 | 표본 3개 파일에서 소스 → `param` → `bar` 전파 → 싱크 구조를 확인. README·프로젝트 페이지에 생성기·템플릿 목록 설명 없음. "single intentional CWE"만 공식 문구 | 🔶 → v0.1 전수 정적 추출 |
 | Juliet C/C++ 1.3 | SARD #112, NSA CAS, 2017-10-01, 64,099 케이스, 118 CWE, 미국 내 저작권 비대상 + 해외 CC0 1.0 | ✅ (v1, SARD 원문) |
 | Juliet Java 1.3 | SARD #111, NSA CAS, 2017-10-01, 28,881 케이스, 112 CWE, 같은 라이선스 문구 | ✅ (v1) |
 | SARD #109 | "Juliet Java 1.3 with extra support", Paul E. Black, 2017-11-02, 라이선스 문구 없음 | ✅ (v1) → 사용 안 함 |
-| Juliet 단서 형식 | 일반 지식 | ⚠️ |
+| Juliet 단서 형식 | #111·#112 zip 원본(§4.1): 머리 주석(`TEMPLATE GENERATED TESTCASE FILE`, `Template File:`, `@description`의 CWE·BadSource·GoodSink, `Flow Variant:`), 함수명 `bad`/`good`/`goodG2B`/`goodB2G`, 주석 `FLAW`/`POTENTIAL FLAW`/`FIX`/`INCIDENTAL`, C/C++의 `OMITBAD`/`OMITGOOD`/`INCLUDEMAIN`. Java 템플릿 175종, Java에는 Ant `build.xml` | ✅ (보강) |
 | CVEfixes | 코드 MIT, 데이터 CC BY 4.0(README 배지), v1.0.8(2024-07-30), 2024-07-23까지 CVE | ✅ |
 | CVEfixes Zenodo 레코드의 라이선스 필드 | 확인하지 않음 | ⚠️ |
 | GitHub Advisory Database | CC-BY-4.0, OSV 형식, `advisories/{github-reviewed,unreviewed}` | ✅ |
@@ -800,20 +830,20 @@ appsec-triage-bench/
 | Semgrep Rules License v1.0 | "only for your own internal business purposes", 배포·서비스 제공 금지, 2024-12-13 갱신 | ✅ (v1, 원문) |
 | `opengrep/opengrep-rules` | LGPL-2.1 + Commons Clause v1.0, Licensor Semgrep, Inc. | ✅ (v1, LICENSE 원문) |
 | Bandit / SpotBugs / FindSecBugs | Apache-2.0 1.9.4 / LGPL-2.1 4.10.5 / LGPL-3.0 1.14.0 | ✅ |
-| Cppcheck / Flawfinder | GPL-3.0 / GPL-2.0 (버전 미조회) | ✅ / ⚠️ |
-| PMD | GitHub API NOASSERTION | ⚠️ |
+| Cppcheck / Flawfinder | GPL-3.0 2.22.0(2026-09-19) / GPL-2.0 2.0.20(PyPI 2026-05-17). CWE별 검사 범위는 문서에 목록이 없어 v0.2에 실측 | ✅ / ⚠️(검사 범위) |
+| PMD | `LICENSE` 원문: InfoEther BSD 계열(DARPA 지원 고지 조항 포함) + Apache-2.0 본문. 7.30.0(2026-11-27) | ✅ (보강) |
 | OSV-Scanner / Trivy / Grype / Syft / pip-audit | Apache-2.0. v2.7.1 / v0.76.2 / v0.122.1 / v1.57.2 / v2.10.1 | ✅ |
 | trivy-db / grype-db | Apache-2.0 | ✅ (v1) |
 | SCA 도구 오프라인 모드 옵션 | 확인하지 않음 | ⚠️ |
 | Dependency-Check | `dependency-check/DependencyCheck`, Apache-2.0, v13.0.0. NVD API 의존 세부는 미확인 | ✅ / ⚠️ |
-| Microsoft SARIF SDK | MIT, v5.8.0, `Test.EndToEnd.Baselining` 존재. 기능 범위 미확인 | ✅ / ⚠️ |
+| Microsoft SARIF SDK | MIT, v5.8.0. `match-results-forward`가 실행 간 결과를 New/Absent/Unchanged로 매칭(`docs/multitool-usage.md`). 매칭 알고리즘 세부는 문서에 없음 | ✅ / 🔶(알고리즘, v0.2 관찰) |
 | CycloneDX 명세 | Apache-2.0, 1.7.2 | ✅ |
 | OpenVEX spec / CSAF | CC0-1.0 / OASIS IPR(Non-Assertion Mode) | ✅ |
 | juice-shop / NodeGoat / DVWA / WebGoat | MIT / Apache-2.0 / GPL-3.0 / **GPL-2.0-or-later**(LICENSE.txt SPDX) | ✅ |
 | 선행 연구 5편 | 제목, 저자, 공개일, 초록 요지(§3.4) | ✅ (v1, arXiv API) |
 | 선행 연구 본문의 실험 조건·TP 손실 보고 여부 | 읽지 않음 | ⚠️ |
-| 도구별 SARIF 출력 여부와 지문·codeFlows 채움 | 확인하지 않음 | ⚠️ |
-| tree-sitter·scikit-learn 등 라이브러리 라이선스 | 확인하지 않음 | ⚠️ |
+| 도구별 SARIF 출력 여부와 지문·codeFlows 채움 | 기본 브랜치의 SARIF 출력 코드로 확인(§4.3 채움표). SpotBugs·Bandit·Trivy 지문 없음, OSV-Scanner·Grype·Dependency-Check는 `partialFingerprints` 있음, codeFlows·rank는 모두 없음, pip-audit는 SARIF 없음 | ✅ (소스 기준. 고정 버전 실제 출력은 v0.1에 재확인) |
+| tree-sitter·scikit-learn 등 라이브러리 라이선스 | tree-sitter·py-tree-sitter·tree-sitter-java/python·polars·duckdb MIT, numpy·scipy·scikit-learn BSD-3-Clause | ✅ (보강) |
 | LLM 제공자 출력 공개 조건, 단가, 학습 컷오프 | 모델 선정 시 확인 | ⚠️ |
 | OSF 등록 조건 | 확인하지 않음 | ⚠️ |
 | Benchmark 정답 CSV 유래 레이블 배포, GPL 코드 위치 정보 배포 | 법적 해석 필요 | ⚖️ |
@@ -822,7 +852,7 @@ appsec-triage-bench/
 
 ## 15. 열린 질문
 
-1. 공개 층 SAST 도구가 언어마다 1개뿐일 때 도구 간 dedup(T1a)을 어떻게 확증 판정할 것인가? Cppcheck, Flawfinder, PMD(라이선스 확인 후) 외에 OSI 라이선스이면서 규칙이 내장된 보안 SAST 도구가 더 있는가?
+1. 공개 층 SAST 도구가 언어마다 1개뿐일 때 도구 간 dedup(T1a)을 어떻게 확증 판정할 것인가? Cppcheck, Flawfinder, PMD(BSD 계열 ✅, 보안 규칙 수는 v0.2에 확인) 외에 OSI 라이선스이면서 규칙이 내장된 보안 SAST 도구가 더 있는가?
 2. CodeQL "학술 연구" 조항의 적용 범위에 대한 법률 검토를 어떻게 받을 것인가(OSS 법률 지원 단체 등)?
 3. `review` 출력을 이진 채점에서 `keep`으로 보는 것이 적절한가? Triage Cost의 λ 기본값은?
 4. CWE 고정 버전: 4.21인가, 5.0인가?
