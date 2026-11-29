@@ -1,16 +1,27 @@
 # SARIF public profile (DESIGN §4.5-4). Applied by `atb export-public` and by
 # `atb run` when `export_public: true`. Version this file; its sha256 goes into the manifest.
-id: public-profile-v0.1
-removed:
-  - "result.locations[].physicalLocation.region.snippet"
-  - "result.locations[].physicalLocation.contextRegion"
-  - "result.locations[].message, relatedLocations[].message"
-  - "result.codeFlows[].message, threadFlows[].message, threadFlowLocation.location.message"
-  - "result.attachments, result.fixes, result.stacks"
-  - "run.artifacts[].contents"
-  - "run.originalUriBaseIds (may contain absolute local paths)"
-  - "result.message.text and message.arguments (replaced below)"
+# tests/test_public_profile.py pins the fields that must stay in these lists.
+id: public-profile-v0.1.1
+
+# Absolute URIs are rewritten relative to originalUriBaseIds; an absolute URI without a
+# matching base, or any string that still looks like an absolute local path, fails the export.
 message_placeholder: "{rule_id}: message removed in public profile"
+
+run_fields_removed:
+  - originalUriBaseIds        # may contain absolute local paths (used first to relativise)
+  - properties                # free-form; may hold host/user details
+  - graphs
+  - webRequests
+  - webResponses
+  - threadFlowLocations       # shared locations with state/messages
+  - addresses
+  - policies
+  - translations
+  - conversion                # converter invocation and its log files
+  - versionControlProvenance  # repository URLs may be private
+artifact_fields_removed:
+  - contents
+  - properties
 invocation_fields_removed:
   - commandLine
   - arguments
@@ -25,5 +36,39 @@ invocation_fields_removed:
   - stdout
   - stderr
   - stdoutStderr
-# Residue check: token n-grams of the scanned sources must not appear in the output.
+  - toolExecutionNotifications       # messages can quote paths and code
+  - toolConfigurationNotifications
+  - properties
+result_fields_removed:
+  - properties
+  - attachments
+  - fixes
+  - stacks
+  - graphs
+  - graphTraversals
+  - webRequest
+  - webResponse
+location_fields_removed:
+  - message
+  - annotations
+  - properties
+physical_location_fields_removed:
+  - contextRegion
+region_fields_removed:
+  - snippet
+  - message
+thread_flow_fields_removed:
+  - message
+  - initialState
+  - immutableState
+  - properties
+thread_flow_location_fields_removed:
+  - state           # variable values / expressions
+  - stack
+  - webRequest
+  - webResponse
+  - properties
+
+# Residue check: token n-grams of the dataset's sources (all .java files, helpers
+# included) must not appear in the output.
 residue_ngram: 8

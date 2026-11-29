@@ -40,3 +40,23 @@ def test_public_profile_removes_code_and_paths(repo_root):
     assert run["results"][1]["message"] == {"id": "default"}
     assert "/home/me" not in str(pub)
     assert DOC["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["region"]["snippet"]
+
+
+def test_profile_lists_pin_required_fields(repo_root):
+    prof = load_profile("specs/sarif/public-profile.yaml")
+    required = {
+        "run_fields_removed": {"originalUriBaseIds", "properties", "graphs",
+                               "threadFlowLocations", "webRequests", "webResponses"},
+        "invocation_fields_removed": {"commandLine", "workingDirectory", "environmentVariables",
+                                      "machine", "account", "toolExecutionNotifications",
+                                      "toolConfigurationNotifications", "properties"},
+        "result_fields_removed": {"properties", "attachments", "fixes", "stacks", "graphs",
+                                  "graphTraversals", "webRequest", "webResponse"},
+        "artifact_fields_removed": {"contents"},
+        "physical_location_fields_removed": {"contextRegion"},
+        "region_fields_removed": {"snippet", "message"},
+        "thread_flow_location_fields_removed": {"state", "stack"},
+        "location_fields_removed": {"message"},
+    }
+    for key, fields in required.items():
+        assert fields <= set(prof[key]), key
