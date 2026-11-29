@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ch015/appsec-triage-bench/schemas/gold.schema.json",
+  "title": "appsec-triage-bench T3 gold label (v0.1)",
+  "description": "One label per finding. Carries no source code (DESIGN §4.5-2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["finding_id", "label", "reason", "test_case", "category", "expected_cwe", "strength"],
+  "properties": {
+    "finding_id": {"type": "string"},
+    "label": {"enum": ["TP", "FP", "incidental", "out-of-scope"]},
+    "reason": {"enum": ["cwe-match", "cwe-mismatch", "no-cwe", "not-a-test-case", "unknown-test-case", "kind-not-fail"]},
+    "test_case": {"type": ["string", "null"]},
+    "category": {"type": ["string", "null"]},
+    "expected_cwe": {"type": ["integer", "null"]},
+    "strength": {"enum": ["strong"]}
+  }
+}

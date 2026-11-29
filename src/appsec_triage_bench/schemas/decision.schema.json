@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ch015/appsec-triage-bench/schemas/decision.schema.json",
+  "title": "appsec-triage-bench Triager.judge output (DESIGN §7.1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["finding_id", "decision", "p_tp", "score"],
+  "properties": {
+    "finding_id": {"type": "string"},
+    "decision": {"enum": ["keep", "suppress", "review"]},
+    "p_tp": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "score": {"type": ["number", "null"]}
+  }
+}
