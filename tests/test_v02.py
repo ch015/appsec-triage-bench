@@ -46,6 +46,7 @@ def finding(fid, uri="src/A.java", line=1, rule="R", tool="t", cwe=(89,), level=
 FAKE_DOCKER = r'''#!/bin/sh
 # Records its arguments; for a scan, writes a minimal SARIF into the /out mount.
 echo "$@" >> "$FAKE_DOCKER_LOG"
+[ "$1" = "run" ] && [ -n "$FAKE_DOCKER_SLEEP" ] && sleep "$FAKE_DOCKER_SLEEP"
 out=""; prev=""
 for a in "$@"; do
   case "$prev" in -v) case "$a" in *:/out) out="${a%%:/out}";; esac;; esac
@@ -76,7 +77,8 @@ def test_container_jobs_are_pinned_offline_and_read_only(tmp_path, fake_docker):
     job = ContainerRun(image=DIGEST, command=["tool", "--x"],
                        mounts=[Mount(src, "/src"), Mount(tmp_path, "/out", read_only=False)])
     argv = job.argv("docker")
-    assert argv[:5] == ["docker", "run", "--rm", "--network", "none"]
+    assert argv[:3] == ["docker", "run", "--rm"] and argv[3] == "--name"
+    assert argv[4].startswith("atb-") and argv[5:7] == ["--network", "none"]
     assert f"{src.resolve()}:/src:ro" in argv and f"{tmp_path.resolve()}:/out" in argv
     with pytest.raises(ScanError, match="digest"):
         ContainerRun(image="semgrep/semgrep:latest", command=[]).argv("docker")
@@ -364,3 +366,12 @@ def test_local_tier_sarif_is_never_exported(repo_root, tmp_path):
     (info,) = r["public_export"].values()
     assert info == {"skipped": "local tier: not published"}
     assert not (tmp_path / "r" / r["run_id"] / "public").exists()
+
+
+def test_timed_out_container_is_killed_by_name(tmp_path, fake_docker, monkeypatch):
+    monkeypatch.setenv("FAKE_DOCKER_SLEEP", "5")
+    job = ContainerRun(image=DIGEST, command=["slow"])
+    with pytest.raises(ScanError, match="killed"):
+        run_container(job, timeout_s=1)
+    calls = fake_docker.read_text().splitlines()
+    assert calls[-1] == f"kill {job.name}"

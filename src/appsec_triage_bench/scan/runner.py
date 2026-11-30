@@ -19,6 +19,7 @@ import os
 import shutil
 import subprocess
 import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -62,10 +63,12 @@ class ContainerRun:
     network: bool = False
     env: dict[str, str] = field(default_factory=dict)
 
+    name: str = field(default_factory=lambda: f"atb-{uuid.uuid4().hex[:12]}")
+
     def argv(self, docker: str) -> list[str]:
         if "@sha256:" not in self.image:
             raise ScanError(f"image must be pinned by digest: {self.image}")
-        out = [docker, "run", "--rm"]
+        out = [docker, "run", "--rm", "--name", self.name]
         if not self.network:
             out += ["--network", "none"]
         for m in self.mounts:
@@ -87,7 +90,12 @@ def run_container(job: ContainerRun, *, timeout_s: int, log_path: Path | None = 
         proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout_s,
                               check=False)
     except subprocess.TimeoutExpired as exc:
-        raise ScanError(f"container job exceeded {timeout_s}s: {job.command[:3]}") from exc
+        # Killing the CLI does not stop the container; stop it by its unique name so a
+        # timed-out job cannot keep loading the VM (seen 2026-11-30).
+        killed = _kill(docker, job.name)
+        raise ScanError(f"container job exceeded {timeout_s}s: {job.command[:3]}; "
+                        f"container {job.name} {'killed' if killed else 'could not be killed'}"
+                        ) from exc
     elapsed = time.monotonic() - started
     if log_path is not None:
         log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -97,6 +105,14 @@ def run_container(job: ContainerRun, *, timeout_s: int, log_path: Path | None = 
         raise ScanError(f"container job failed with exit {proc.returncode}: {tail}")
     return {"seconds": round(elapsed, 1), "exit": proc.returncode, "network": job.network,
             "image": job.image}
+
+
+def _kill(docker: str, name: str) -> bool:
+    try:
+        return subprocess.run([docker, "kill", name], capture_output=True, timeout=120,
+                              check=False).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
 
 
 def load_tool_spec(path: str | Path) -> dict[str, Any]:

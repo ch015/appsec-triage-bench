@@ -211,7 +211,7 @@ SCA 대상 프로젝트 선정 원칙(v0.3에서 확정): (1) OSI 승인 라이�
   - buildless Java 추출은 Maven에 클래스패스를 물어본다. 그래서 Maven 이미지(digest 고정)에서, `atb deps resolve`가 받고 잠금 파일(`specs/tools/benchmark-java-m2.lock.sha256`, jar·pom 733개의 SHA-256)과 대조한 의존성 사본을 로컬 저장소로 쓴다.
   - Maven이 없으면 javac 오류가 143,915줄이고 taint 결과가 0건이었다. Maven을 쓰면 오류가 104줄이고 taint 결과가 나온다.
   - 전체 `java-security-extended`(124개 쿼리)는 전체 의존성과 함께 약 1시간이 걸려 30분 상한을 넘었다. 그래서 Benchmark 범주 CWE에 해당하는 표준 쿼리 13개만 고른 `rules/codeql/java-benchmark-cwes.qls`를 쓴다. 다른 CWE의 결과는 정답에서 어차피 `incidental`이다.
-  - 소요 시간: DB 생성 약 2.5~3분, 분석 약 30초.
+  - 소요 시간: DB 생성 약 2.5~3분, 분석 약 30초. T1 구성적 세트(파일당 케이스 2개)는 첫 실행에서 645초가 걸렸다. 2차 새 clone 검증에서는 분석이 30분 상한을 넘었다. 같은 VM에 다른 작업이 있었고, Docker 데몬이 응답하지 않았다. 원인은 확정하지 못했다 ⚠️. 시간 초과 때 `docker run` 클라이언트만 끝나고 컨테이너가 남던 문제는 고쳤다(작업마다 고유 이름을 붙이고 `docker kill`).
   - 네트워크를 쓰는 단계는 `atb deps resolve`(Maven Central)와 `atb tools fetch`(GitHub 릴리스)뿐이다.
 - **⚖️ CodeQL 실행의 근거**: 아래 약관 해석 1항대로, 정제·섭동한 **로컬 사본**을 스캔하는 것은 "Open Source Codebase" 조항만으로는 분명하지 않다. v0.2는 과제 요청에 따라 "학술 연구" 조항과 OSI 라이선스 코드베이스(GPL-2.0) 분석 조항에 기대 개발 기기에서 한 번 실행했다. 결과는 로컬 층으로만 두고, README에 수치를 싣지 않으며, CI에서 실행하지 않는다. 법률 검토 전까지 이 상태를 유지한다.
 - SpotBugs + Find Security Bugs는 v0.2에서도 실행하지 않았다. 바이트코드 빌드가 필요하고, 이번 범위의 실도구는 Semgrep CE와 CodeQL로 정했다.
@@ -943,7 +943,7 @@ appsec-triage-bench/
 |---|---|---|
 | 실도구 스캔 `atb scan` (Semgrep CE, CodeQL) | ✅ 실제 실행 | BenchmarkJava 정제본에서 Semgrep 1,964건(44초), CodeQL 3,449건(DB 약 3분 + 분석 약 30초). CodeQL은 로컬 층 |
 | 실도구 SARIF로 T3 파이프라인 | ✅ 실제 실행 | dev 단계(그룹 5-겹 CV). test 단계는 사전 등록이 없어 거부됨(의도대로) |
-| T1 `dd-none/exact/fp/loc-cwe`, 시점 간·구성적·도구 간 채점 | ✅ 실제 실행 | Semgrep 기준 시점 간 2,245건, CodeQL+Semgrep 도구 간·구성적 약 3,800건. 가까운 라인 구성적 세트, `dd-sarif-sdk`는 미구현 |
+| T1 `dd-none/exact/fp/loc-cwe`, 시점 간·구성적·도구 간 채점 | ✅ 실제 실행 (2차 새 clone 검증에서는 CodeQL 구성적 세트가 30분 상한 초과 ⚠️) | Semgrep 기준 시점 간 2,245건, CodeQL+Semgrep 도구 간·구성적 약 3,800건. 가까운 라인 구성적 세트, `dd-sarif-sdk`는 미구현 |
 | T2 `rk-random/level/fp-score`와 §6.3 지표 | ✅ 실제 실행 | SAST 관련도(TP/FP)만. KEV·EPSS는 v0.5 |
 | LLM 공급자 인터페이스, mock, opt-in 실제 호출 경로 | ✅ mock만 실행 | **실제 모델 결과 없음.** 실제 API 경로는 가짜 전송으로만 테스트했다 |
 | 사람 판정 도구(`atb annotate sample/agreement`, `docs/annotation-guide.md`) | ✅ 도구만 | **사람 레이블 0건(미완)** |
