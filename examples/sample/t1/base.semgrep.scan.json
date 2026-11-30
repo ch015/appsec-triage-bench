@@ -7,9 +7,13 @@
     "exit": 0,
     "image": "semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1",
     "network": false,
-    "seconds": 27.9
+    "seconds": 10.2
   },
   "tier": "public",
   "tool": "semgrep-ce",
+  "tree": {
+    "kind": "given",
+    "tree_sha256": "5cee57cb0c9513cb8c44b0bda10281b8ae02ddd4859c19a5b2a1370c5117201c"
+  },
   "version": "1.186.0"
 }

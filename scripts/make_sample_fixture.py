@@ -130,6 +130,14 @@ def java_source(name: str, category: str, source: str, sink: str, variant: str) 
         "            throw new ServletException(e); // sample cases keep error handling minimal",
         "        }",
         "    }",
+        "",
+        # A second method after doPost (so sink lines do not move) lets the T1
+        # "reorder-methods" perturbation apply to every sample case.
+        "    @Override",
+        "    public void doGet(HttpServletRequest request, HttpServletResponse response)",
+        "            throws ServletException, IOException {",
+        "        doPost(request, response);",
+        "    }",
         "}",
     ]
     return "\n".join(lines) + "\n", sink_line

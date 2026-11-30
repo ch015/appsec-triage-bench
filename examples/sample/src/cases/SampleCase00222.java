@@ -27,4 +27,10 @@ public class SampleCase00222 extends HttpServlet {
             throw new ServletException(e); // sample cases keep error handling minimal
         }
     }
+
+    @Override
+    public void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        doPost(request, response);
+    }
 }

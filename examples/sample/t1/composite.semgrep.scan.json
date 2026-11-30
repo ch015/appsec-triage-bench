@@ -2,14 +2,18 @@
   "image": "semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1",
   "license": "Semgrep CE engine LGPL-2.1; rules: this project (MIT)",
   "rules_sha256": "91261b84dcb3ccda88a7c2198464aad7c3422d12c16b118089fd2fb5c7660a45",
-  "sarif_sha256": "ecb8438952136fc6628e8770c8af577589f3571c9edc01a798bbf674acfc8625",
+  "sarif_sha256": "b2b372fbfa3a61bfc632ccc5592b4441a4313f262e35116085067a91681d330e",
   "scan": {
     "exit": 0,
     "image": "semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1",
     "network": false,
-    "seconds": 15.4
+    "seconds": 10.3
   },
   "tier": "public",
   "tool": "semgrep-ce",
+  "tree": {
+    "kind": "given",
+    "tree_sha256": "aadb74c02de32087009acdbd9d698129f4646b3c6d669f294ee60aa1512bd038"
+  },
   "version": "1.186.0"
 }
