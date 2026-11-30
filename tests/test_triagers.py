@@ -27,7 +27,7 @@ def test_keep_all_and_unknown_method():
     assert d["decision"] == "keep" and d["p_tp"] is None
     assert schema_errors(d, "decision.schema.json") == []
     with pytest.raises(KeyError):
-        make("fp-llm-0shot")
+        make("fp-does-not-exist")
 
 
 def test_tool_level_learns_cut():

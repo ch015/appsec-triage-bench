@@ -1,0 +1,55 @@
+# Sample LLM experiment with the OFFLINE MOCK provider (no network, no model).
+#   uv run atb run experiments/sample-llm-mock.yaml
+# The responses in examples/sample/llm/mock-responses.jsonl come from a fixed rule
+# (scripts/make_llm_fixture.py), NOT from a language model. This file shows that the
+# LLM path works end to end; its numbers say nothing about any model.
+#
+# Real calls (opt-in, never used in v0.2): set provider: anthropic, model, and
+# prices: {input, output} in USD per million tokens with the date you read them, then
+# ATB_ALLOW_PAID_API=1, ANTHROPIC_API_KEY, ATB_LLM_MAX_CALLS, ATB_LLM_MAX_TOKENS and
+# ATB_LLM_COST_CAP_USD in the environment (.env_template).
+id: sample-llm-mock
+dataset: specs/datasets/sample.yaml
+sanitize: specs/sanitize/benchmark-java.yaml
+groups: specs/groups/sample.yaml
+cwe_map: specs/cwe/benchmark-java.yaml
+sarif:
+- path: examples/sample/scan/fixture-sast.sarif
+  tier: public
+sarif_schema: data/sarif-2.1.0-schema/sarif-schema-2.1.0.json
+split:
+  seed: 20261129
+  dev_fraction: 0.5
+  near_dup_threshold: 0.9
+  stratify_by_label: true
+dev_cv:
+  folds: 5
+prereg:
+  path: examples/sample/PREREG-SAMPLE.md
+  sha256: cf1b36aefae687bf7ca190830972687dca7c6b62b5c93dccba8e9fdfc1a1ce2f
+methods:
+- id: fp-keep-all
+- id: fp-rule-prior
+  params:
+    prior_strength: 2.0
+- id: fp-llm-0shot
+  params:
+    provider: mock
+    fixture: examples/sample/llm/mock-responses.jsonl
+    model: mock-model
+    radius: 12
+    max_tokens: 200
+comparisons:
+- - fp-llm-0shot
+  - fp-rule-prior
+statistics:
+  bootstrap_iterations: 2000
+  permutation_iterations: 2000
+  seed: 7
+  metric_for_tests: J
+constrained_tau:
+- 0.01
+- 0.05
+min_per_category: 20
+export_public: true
+public_profile: specs/sarif/public-profile.yaml

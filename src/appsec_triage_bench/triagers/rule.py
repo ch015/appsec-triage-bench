@@ -230,8 +230,15 @@ REGISTRY: dict[str, type[Method]] = {
 }
 
 
+def registry() -> dict[str, type[Method]]:
+    from .llm import LLMZeroShot  # imported lazily: rule baselines need no LLM code
+
+    return {**REGISTRY, LLMZeroShot.id: LLMZeroShot}
+
+
 def make(method_id: str, params: dict[str, Any] | None = None) -> Method:
-    if method_id not in REGISTRY:
-        raise KeyError(f"unknown method {method_id!r}; v0.1 has {sorted(REGISTRY)}")
-    return REGISTRY[method_id](**(params or {}))
+    reg = registry()
+    if method_id not in reg:
+        raise KeyError(f"unknown method {method_id!r}; available: {sorted(reg)}")
+    return reg[method_id](**(params or {}))
 
