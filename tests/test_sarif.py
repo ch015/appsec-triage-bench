@@ -141,3 +141,12 @@ def test_optional_schema_validation(tmp_path):
     assert stats["schema_validation"] == {"performed": True, "errors": []}
     _, stats = normalize_file(log, schema_path=tmp_path / "absent.json")
     assert stats["schema_validation"]["performed"] is False
+
+
+def test_placeholder_fingerprints_are_dropped():
+    doc = {"version": "2.1.0", "runs": [run_with(results=[
+        {"ruleId": "R", "message": {"text": "m"},
+         "fingerprints": {"matchBasedId/v1": "requires login", "real/v1": "abc"}}])]}
+    findings, stats = normalize_log(doc)
+    assert findings[0].fingerprints == {"real/v1": "abc"}
+    assert stats["placeholder_fingerprints_dropped"] == {"matchBasedId/v1": 1}

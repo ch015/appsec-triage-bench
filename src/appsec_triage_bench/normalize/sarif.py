@@ -30,6 +30,22 @@ _CONSUMED = {
 }
 
 
+# Values some tools write where a fingerprint would go, without being one. Semgrep CE
+# 1.186.0 writes {"matchBasedId/v1": "requires login"} on every result when not logged
+# in (checked 2026-11-30). Treating it as a fingerprint would merge every finding.
+PLACEHOLDER_FINGERPRINTS = frozenset({"requires login"})
+
+
+def _real_fingerprints(fps: dict | None, dropped: Counter) -> dict[str, str]:
+    out = {}
+    for k, v in (fps or {}).items():
+        if str(v).strip().lower() in PLACEHOLDER_FINGERPRINTS:
+            dropped[k] += 1
+        else:
+            out[k] = v
+    return out
+
+
 class SarifError(ValueError):
     pass
 
@@ -244,6 +260,7 @@ def normalize_log(doc: dict, *, tier: str = "public", start_index: int = 0
     findings: list[Finding] = []
     loss: Counter[str] = Counter()
     level_sources: Counter[str] = Counter()
+    dropped_fp: Counter[str] = Counter()
     seq = start_index
     for r_i, run in enumerate(doc["runs"]):
         driver = run["tool"]["driver"]
@@ -269,14 +286,16 @@ def normalize_log(doc: dict, *, tier: str = "public", start_index: int = 0
                 cwe=extract_cwes(res, run), kind=res.get("kind", "fail"),
                 level=level, level_source=source, rank=effective_rank(res, run),
                 flow_length=_flow_length(res), message=_message(res),
-                fingerprints=dict(res.get("fingerprints") or {}),
-                partial_fingerprints=dict(res.get("partialFingerprints") or {}),
+                fingerprints=_real_fingerprints(res.get("fingerprints"), dropped_fp),
+                partial_fingerprints=_real_fingerprints(res.get("partialFingerprints"),
+                                                        dropped_fp),
                 **loc,
             ))
     stats = {
         "results": len(findings),
         "conversion_loss": dict(sorted(loss.items())),
         "level_source": dict(sorted(level_sources.items())),
+        "placeholder_fingerprints_dropped": dict(sorted(dropped_fp.items())),
     }
     return findings, stats
 
