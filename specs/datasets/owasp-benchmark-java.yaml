@@ -17,6 +17,7 @@ source:
 verify:
   files:
     expectedresults-1.2.csv: 1809f6a690c6cf7dd6685df6ebe2eef8fe3ca93d19a7ca0ce45987ca4f5d78e1
+    pom.xml: 05b1b40c76678acccb4c7b2b7cd70a10e1814f345177d06e14f1335b3dedb836
   trees:
     src/main/java/org/owasp/benchmark/testcode:
       glob: "*.java"
@@ -31,3 +32,9 @@ layout:
   testcode_dir: src/main/java/org/owasp/benchmark/testcode
   test_name_pattern: 'BenchmarkTest\d{5}'
   test_name_prefix: BenchmarkTest
+scan_tree:
+  # Sanitised cases go here; helpers and the pom are copied unchanged so that type
+  # resolution (CodeQL) sees the project as it is built.
+  cases_dir: src/main/java/org/owasp/benchmark/cases
+  extra_dirs: [src/main/java/org/owasp/benchmark/helpers]
+  extra_files: [pom.xml]

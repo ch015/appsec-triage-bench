@@ -1,0 +1,22 @@
+# GitHub CodeQL CLI bundle (CLI + MIT-licensed standard query packs).
+# The CLI is under the GitHub CodeQL Terms and Conditions (LICENSE.md in the bundle,
+# read 2026-11-30): it may be used to "Perform analysis on the Open Source Codebase"
+# (codebase under an OSI-approved licence; OWASP BenchmarkJava is GPL-2.0) and for
+# academic research; it must not be shared, published or redistributed. So the bundle
+# is downloaded by each user (`atb tools fetch codeql`, SHA-256 checked) and never
+# committed or put in an image. Results stay in the local tier (DESIGN §4.3, §4.5-5).
+name: codeql-cli
+version: "2.27.6"
+tier: local
+license: "GitHub CodeQL Terms and Conditions (CLI, no redistribution); queries MIT"
+pinned_on: "2026-11-30"
+# Runs in the Maven image: buildless Java extraction calls `mvn` to get the classpath.
+# (Without Maven, 2026-11-30 test: 143,915 javac error lines, no taint results.)
+image: maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584
+query_suite: rules/codeql/java-benchmark-cwes.qls
+needs_maven_deps: true
+create_args: [--threads=6, --ram=10000]
+analyze_args: [--threads=6, --ram=10000]
+bundles:
+  linux-arm64: specs/tools/codeql-bundle-2.27.6-linux-arm64.yaml
+  linux64: specs/tools/codeql-bundle-2.27.6-linux64.yaml

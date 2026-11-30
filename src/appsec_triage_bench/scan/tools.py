@@ -1,0 +1,164 @@
+"""Tool adapters: scan trees, Semgrep CE, CodeQL CLI, Maven dependency snapshot.
+
+Every scan writes ``<out>.scan.json`` next to the SARIF: tool, version, image digest,
+arguments, durations and the SARIF's SHA-256. ``atb run`` hashes the SARIF itself, so a
+re-scan that yields different output gets a different run_id.
+"""
+
+from __future__ import annotations
+
+import platform
+import shutil
+from pathlib import Path
+from typing import Any
+
+from ..datasets.fetch import fetch
+from ..util import sha256_file, write_json
+from .runner import ContainerRun, Mount, ScanError, load_tool_spec, run_container
+
+SCAN_TIMEOUT_S = 30 * 60  # project rule: long jobs stop at 30 minutes
+
+
+# ---------------------------------------------------------------- scan tree
+def build_scan_tree(ds, san, cache: Path, data_dir: str) -> Path:
+    """Sanitised test cases + the dataset's support files (helpers, build file).
+
+    Laid out like the original project so a tool that wants a project (CodeQL reads the
+    Maven pom to type-check) sees one. Lives in the local cache; never committed."""
+    layout = ds.spec["layout"]
+    st = ds.spec.get("scan_tree") or {}
+    tree = Path(data_dir) / "cache" / "scan-trees" / ds.spec["name"] / cache.name
+    if tree.exists():
+        shutil.rmtree(tree)
+    cases_dir = tree / st.get("cases_dir", layout["testcode_dir"])
+    cases_dir.mkdir(parents=True)
+    for rel in sorted(san.files.values()):
+        shutil.copyfile(cache / rel, cases_dir / Path(rel).name)
+    for rel in st.get("extra_dirs", []):
+        shutil.copytree(ds.root / rel, tree / rel)
+    for rel in st.get("extra_files", []):
+        (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ds.root / rel, tree / rel)
+    return tree
+
+
+# ---------------------------------------------------------------- Semgrep CE
+def scan_semgrep(tree: Path, out_sarif: Path, spec_path: str, repo_root: Path) -> dict[str, Any]:
+    spec = load_tool_spec(spec_path)
+    rules = (repo_root / spec["rules"]).resolve()
+    if not rules.is_file():
+        raise ScanError(f"rules file not found: {spec['rules']}")
+    out_sarif.parent.mkdir(parents=True, exist_ok=True)
+    job = ContainerRun(
+        image=spec["image"],
+        command=[*spec["command"], "--config", f"/rules/{rules.name}",
+                 "--output", "/out/" + out_sarif.name, "."],
+        mounts=[Mount(rules.parent, "/rules"), Mount(tree, "/src"),
+                Mount(out_sarif.parent, "/out", read_only=False)],
+        workdir="/src")
+    info = run_container(job, timeout_s=SCAN_TIMEOUT_S,
+                         log_path=out_sarif.with_suffix(".log"))
+    return _record(out_sarif, spec, {"scan": info, "rules_sha256": sha256_file(rules)})
+
+
+# ---------------------------------------------------------------- Maven deps (for CodeQL)
+def lock_of(m2: Path) -> dict[str, str]:
+    return {p.relative_to(m2).as_posix(): sha256_file(p)
+            for p in sorted(m2.rglob("*")) if p.suffix in (".jar", ".pom") and p.is_file()}
+
+
+def resolve_deps(ds, spec_path: str, data_dir: str, *, write_lock: bool = False
+                 ) -> dict[str, Any]:
+    """Download the dataset's declared Maven dependencies (network: Maven Central only)
+    into ``<data_dir>/tools/m2/<dataset>`` and check them against the committed lock."""
+    spec = load_tool_spec(spec_path)
+    m2 = Path(data_dir) / "tools" / "m2" / ds.spec["name"]
+    m2.mkdir(parents=True, exist_ok=True)
+    job = ContainerRun(image=spec["image"], command=spec["command"],
+                       mounts=[Mount(ds.root, "/proj"), Mount(m2, "/m2", read_only=False)],
+                       workdir="/proj", network=True)
+    info = run_container(job, timeout_s=SCAN_TIMEOUT_S, log_path=m2.parent / "resolve.log")
+    lock = lock_of(m2)
+    lock_path = Path(spec["lock"])
+    if write_lock:
+        write_json(lock_path, lock)
+    elif not lock_path.is_file():
+        raise ScanError(f"no lock file {lock_path}; run with --write-lock once and commit it")
+    else:
+        from ..util import read_json
+
+        expected = read_json(lock_path)
+        missing = sorted(set(expected) - set(lock))
+        changed = sorted(k for k in expected if k in lock and lock[k] != expected[k])
+        if missing or changed:
+            raise ScanError(f"dependency snapshot differs from lock: {len(missing)} missing, "
+                            f"{len(changed)} changed (e.g. {(missing + changed)[:2]})")
+    return {"resolve": info, "files": len(lock), "m2": str(m2)}
+
+
+# ---------------------------------------------------------------- CodeQL CLI
+def codeql_arch() -> str:
+    m = platform.machine().lower()
+    return "linux-arm64" if m in ("arm64", "aarch64") else "linux64"
+
+
+def fetch_codeql(spec_path: str, data_dir: str) -> Path:
+    spec = load_tool_spec(spec_path)
+    bundle_spec = spec["bundles"][codeql_arch()]
+    rep = fetch(bundle_spec, data_dir)
+    return Path(rep.root) / "codeql"
+
+
+def scan_codeql(tree: Path, out_sarif: Path, spec_path: str, data_dir: str, ds,
+                repo_root: Path | None = None) -> dict[str, Any]:
+    """CodeQL buildless Java extraction + analysis, both with ``--network none``.
+
+    Buildless extraction asks Maven for the classpath, so the job runs in the pinned
+    Maven image with a *copy* of the locked dependency snapshot as its local repository
+    (the verified snapshot itself stays untouched)."""
+    spec = load_tool_spec(spec_path)
+    repo_root = repo_root or Path(__file__).resolve().parents[3]
+    codeql = fetch_codeql(spec_path, data_dir)  # verifies the bundle (no download if present)
+    m2 = Path(data_dir) / "tools" / "m2" / ds.spec["name"]
+    if spec.get("needs_maven_deps") and not m2.is_dir():
+        raise ScanError("CodeQL needs the dataset's Maven dependencies for type information: "
+                        "run `atb deps resolve` first")
+    suite = (repo_root / spec["query_suite"]).resolve()
+    work = out_sarif.parent / (out_sarif.stem + ".codeql-work")
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    mounts = [Mount(codeql, "/opt/codeql"), Mount(tree, "/src"), Mount(work, "/work", False),
+              Mount(suite.parent, "/qls")]
+    if m2.is_dir():
+        shutil.copytree(m2, work / "m2")
+        mounts.append(Mount(work / "m2", "/root/.m2/repository", False))
+    cq = "/opt/codeql/codeql"
+    create = run_container(ContainerRun(
+        image=spec["image"], mounts=mounts,
+        command=[cq, "database", "create", "/work/db", "--language=java", "--build-mode=none",
+                 "--source-root=/src", *spec.get("create_args", [])]),
+        timeout_s=SCAN_TIMEOUT_S, log_path=work / "create.log")
+    analyze = run_container(ContainerRun(
+        image=spec["image"], mounts=mounts,
+        command=[cq, "database", "analyze", "/work/db", f"/qls/{suite.name}",
+                 "--search-path=/opt/codeql", "--format=sarif-latest",
+                 "--output=/work/result.sarif", *spec.get("analyze_args", [])]),
+        timeout_s=SCAN_TIMEOUT_S, log_path=work / "analyze.log")
+    shutil.copyfile(work / "result.sarif", out_sarif)
+    javac_errors = work / "db" / "log" / "javac-errors.log"
+    n_err = (sum(1 for _ in javac_errors.open(encoding="utf-8", errors="replace"))
+             if javac_errors.is_file() else None)
+    shutil.rmtree(work / "db", ignore_errors=True)
+    shutil.rmtree(work / "m2", ignore_errors=True)
+    return _record(out_sarif, spec, {"create": create, "analyze": analyze,
+                                     "arch": codeql_arch(), "javac_error_lines": n_err,
+                                     "query_suite_sha256": sha256_file(suite)})
+
+
+def _record(out_sarif: Path, spec: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
+    rec = {"tool": spec["name"], "version": spec["version"], "tier": spec["tier"],
+           "license": spec["license"], "image": spec.get("image"),
+           "sarif_sha256": sha256_file(out_sarif), **extra}
+    write_json(out_sarif.with_suffix(".scan.json"), rec)
+    return rec

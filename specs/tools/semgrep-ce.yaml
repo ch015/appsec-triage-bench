@@ -1,0 +1,14 @@
+# Semgrep Community Edition engine, run with this project's own rules only.
+# Engine: LGPL-2.1 (github.com/semgrep/semgrep LICENSE). Run unmodified in its official
+# image; the image is pulled from Docker Hub by digest and never redistributed here.
+# Registry rules are NOT used (their licence limits use; DESIGN §4.3). --metrics=off
+# and --network none keep the scan offline.
+name: semgrep-ce
+version: "1.186.0"
+tier: public        # own MIT rules + LGPL engine: results may be published
+license: "Semgrep CE engine LGPL-2.1; rules: this project (MIT)"
+pinned_on: "2026-11-30"
+image: semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1
+rules: rules/semgrep/java-servlet-security.yaml
+command: [semgrep, scan, --metrics=off, --disable-version-check, --sarif, --jobs, "4",
+          --timeout, "30"]

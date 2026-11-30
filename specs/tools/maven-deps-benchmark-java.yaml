@@ -1,0 +1,12 @@
+# Resolve BenchmarkJava's declared Maven dependencies so CodeQL can resolve types
+# (servlet API, Spring JDBC, ESAPI, ...). This is the ONLY step that uses the network
+# (Maven Central, via the official Maven image). The resulting jars are checked against
+# the committed lock (relative path → SHA-256) and stay in data/tools/ (git-ignored).
+name: maven-deps
+version: "3.9.16"
+tier: public
+license: "Maven: Apache-2.0; downloaded jars: their own licences, not redistributed"
+pinned_on: "2026-11-30"
+image: maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584
+command: [mvn, -B, -q, -Dmaven.repo.local=/m2, dependency:resolve, -DincludeScope=compile]
+lock: specs/tools/benchmark-java-m2.lock.json

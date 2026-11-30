@@ -1,0 +1,14 @@
+# CodeQL bundle v2.27.6 for Linux arm64 (used inside an arm64 container).
+# sha256 equals the release's codeql-bundle-linux-arm64.tar.gz.checksum.txt (2026-11-30).
+name: codeql-bundle-2.27.6-linux-arm64
+license: "GitHub CodeQL Terms and Conditions; not redistributed"
+redistribute: false
+source:
+  kind: tar.gz
+  url: https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.6/codeql-bundle-linux-arm64.tar.gz
+  sha256: b582b902bf31528a2dcb35b6dbdad58287cefb0f02f33dcc0ccdfd1b3f80a581
+  strip_components: 0
+verify:
+  files:
+    codeql/codeql: 63a1703830e5c322eac4df1f911cbb6e2bf43bebadb94193a40f71a01a4a2b98
+    codeql/LICENSE.md: d0d6cfdc857c1e0153bbd2b6f0d4ab42dfc38acec9b97b2f7f55c1f51ffe9fbf

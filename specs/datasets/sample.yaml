@@ -22,3 +22,6 @@ layout:
   testcode_dir: src/cases
   test_name_pattern: 'SampleCase\d{5}'
   test_name_prefix: SampleCase
+scan_tree:
+  cases_dir: src/cases
+  extra_dirs: [src/helpers]

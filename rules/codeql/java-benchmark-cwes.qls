@@ -1,0 +1,26 @@
+# Standard CodeQL Java queries (codeql/java-queries, MIT) for the OWASP Benchmark Java
+# categories: CWE-22, 78, 79, 89, 90, 327/328, 330, 501, 614, 643.
+# Reason: the full java-security-extended suite (124 queries, many for Android) took
+# about an hour with BenchmarkJava's dependency classpath on a 6 vCPU / 12 GB VM, beyond
+# the project's 30-minute limit (2026-11-30, CodeQL 2.27.6). Queries for other CWEs could
+# only add findings that the T3 gold labels "incidental".
+- queries: .
+  from: codeql/java-queries
+- include:
+    query filename:
+      - TaintedPath.ql
+      - ExecTainted.ql
+      - ExecUnescaped.ql
+      - XSS.ql
+      - SqlTainted.ql
+      - SqlConcatenated.ql
+      - LdapInjection.ql
+      - BrokenCryptoAlgorithm.ql
+      - MaybeBrokenCryptoAlgorithm.ql
+      - InsecureRandomness.ql
+      - TrustBoundaryViolation.ql
+      - InsecureCookie.ql
+      - XPathInjection.ql
+- exclude:
+    query path:
+      - experimental/Security/CWE/CWE-078/ExecTainted.ql

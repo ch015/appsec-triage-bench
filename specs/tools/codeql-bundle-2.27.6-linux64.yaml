@@ -1,0 +1,14 @@
+# CodeQL bundle v2.27.6 for Linux x86-64. NOT downloaded or run on the development
+# machine (arm64): the archive hash is the release's checksum file (2026-11-30); the
+# file hashes are assumed equal to the arm64 bundle's launcher and licence (⚠️ unverified).
+name: codeql-bundle-2.27.6-linux64
+license: "GitHub CodeQL Terms and Conditions; not redistributed"
+redistribute: false
+source:
+  kind: tar.gz
+  url: https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.6/codeql-bundle-linux64.tar.gz
+  sha256: 89824352b54c92eaff54dfcd27cfada6cb579a4c09d6668eba01a32d5a63745d
+  strip_components: 0
+verify:
+  files:
+    codeql/LICENSE.md: d0d6cfdc857c1e0153bbd2b6f0d4ab42dfc38acec9b97b2f7f55c1f51ffe9fbf

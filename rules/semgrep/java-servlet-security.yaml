@@ -1,0 +1,272 @@
+# appsec-triage-bench own Semgrep rules for Java servlets (MIT, see LICENSE).
+#
+# Written for this project from public CWE descriptions and Java API documentation
+# only (DESIGN §4.5-7). No rule here is copied or derived from the Semgrep Registry or
+# any other rule set. The author knows OWASP Benchmark, so results from these rules are
+# reported as the "own rules" tier and their bias is a stated limitation (DESIGN §12).
+#
+# Taint rules are intraprocedural in Semgrep CE: flows through helper methods, inner
+# classes or other files are not followed. That is a property of the tool, measured as is.
+
+rules:
+  # ---------------------------------------------------------------- shared sources
+  # (repeated per rule: Semgrep has no rule-level includes)
+  - id: atb.java.sqli.taint
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Untrusted request data reaches a SQL statement
+    metadata: &meta_sqli
+      cwe: ["CWE-89: SQL Injection"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    pattern-sources: &request_sources
+      - pattern: $R.getParameter(...)
+      - pattern: $R.getParameterValues(...)
+      - pattern: $R.getParameterMap()
+      - pattern: $R.getParameterNames()
+      - pattern: $R.getHeader(...)
+      - pattern: $R.getHeaders(...)
+      - pattern: $R.getHeaderNames()
+      - pattern: $R.getQueryString()
+      - pattern: $R.getCookies()
+      - pattern: $R.getInputStream()
+      - pattern: $R.getReader()
+    pattern-sanitizers: &int_sanitizers
+      - pattern: Integer.parseInt(...)
+      - pattern: Long.parseLong(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $S.executeQuery($Q, ...)
+              - pattern: $S.executeUpdate($Q, ...)
+              - pattern: $S.execute($Q, ...)
+              - pattern: $S.addBatch($Q)
+              - pattern: $C.prepareStatement($Q, ...)
+              - pattern: $C.prepareCall($Q, ...)
+              - pattern: $T.query($Q, ...)
+              - pattern: $T.queryForObject($Q, ...)
+              - pattern: $T.queryForList($Q, ...)
+              - pattern: $T.queryForMap($Q, ...)
+              - pattern: $T.queryForRowSet($Q, ...)
+              - pattern: $T.update($Q, ...)
+              - pattern: $T.batchUpdate($Q, ...)
+          - focus-metavariable: $Q
+
+  - id: atb.java.cmdi.taint
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Untrusted request data reaches an operating-system command
+    metadata:
+      cwe: ["CWE-78: OS Command Injection"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    pattern-sources: *request_sources
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: (Runtime $RT).exec($A, ...)
+              - pattern: Runtime.getRuntime().exec($A, ...)
+              - pattern: $RT.exec($A, ...)
+              - pattern: new ProcessBuilder($A, ...)
+              - pattern: new java.lang.ProcessBuilder($A, ...)
+              - pattern: $PB.command($A, ...)
+          - focus-metavariable: $A
+
+  - id: atb.java.pathtraver.taint
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Untrusted request data is used to build a file path
+    metadata:
+      cwe: ["CWE-22: Path Traversal"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    pattern-sources: *request_sources
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: new java.io.File(...)
+              - pattern: new File(...)
+              - pattern: new java.io.FileInputStream(...)
+              - pattern: new FileInputStream(...)
+              - pattern: new java.io.FileOutputStream(...)
+              - pattern: new FileOutputStream(...)
+              - pattern: new java.io.FileReader(...)
+              - pattern: new java.io.FileWriter(...)
+              - pattern: java.nio.file.Paths.get(...)
+              - pattern: Paths.get(...)
+
+  - id: atb.java.xss.taint
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Untrusted request data is written to the HTTP response without HTML encoding
+    metadata:
+      cwe: ["CWE-79: Cross-site Scripting"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    pattern-sources: *request_sources
+    pattern-sanitizers:
+      - pattern: $X.encodeForHTML(...)
+      - pattern: $X.htmlEscape(...)
+      - pattern: $X.escapeHtml4(...)
+      - pattern: $X.escapeHtml(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $RESP.getWriter().print(...)
+              - pattern: $RESP.getWriter().println(...)
+              - pattern: $RESP.getWriter().write(...)
+              - pattern: $RESP.getWriter().format(...)
+              - pattern: $RESP.getWriter().printf(...)
+              - pattern: $RESP.getWriter().append(...)
+              - patterns:
+                  - pattern-inside: |
+                      java.io.PrintWriter $W = $RESP.getWriter();
+                      ...
+                  - pattern-either:
+                      - pattern: $W.print(...)
+                      - pattern: $W.println(...)
+                      - pattern: $W.write(...)
+                      - pattern: $W.format(...)
+                      - pattern: $W.printf(...)
+
+  - id: atb.java.ldapi.taint
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Untrusted request data reaches an LDAP search filter
+    metadata:
+      cwe: ["CWE-90: LDAP Injection"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    pattern-sources: *request_sources
+    pattern-sinks:
+      - patterns:
+          - pattern: $CTX.search($BASE, $FILTER, ...)
+          - focus-metavariable: $FILTER
+
+  - id: atb.java.xpathi.taint
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Untrusted request data reaches an XPath expression
+    metadata:
+      cwe: ["CWE-643: XPath Injection"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    pattern-sources: *request_sources
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $XP.evaluate($E, ...)
+              - pattern: $XP.compile($E)
+          - focus-metavariable: $E
+
+  - id: atb.java.trustbound.taint
+    mode: taint
+    languages: [java]
+    severity: WARNING
+    message: Untrusted request data is stored in the HTTP session
+    metadata:
+      cwe: ["CWE-501: Trust Boundary Violation"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    pattern-sources: *request_sources
+    pattern-sinks:
+      - pattern-either:
+          - pattern: $REQ.getSession().setAttribute(...)
+          - pattern: $REQ.getSession().putValue(...)
+          - pattern: $SESSION.setAttribute(...)
+          - pattern: $SESSION.putValue(...)
+
+  # ---------------------------------------------------------------- API-misuse rules
+  - id: atb.java.weakrand.util-random
+    languages: [java]
+    severity: WARNING
+    message: java.util.Random / Math.random is not a cryptographically strong generator
+    metadata:
+      cwe: ["CWE-330: Use of Insufficiently Random Values"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    pattern-either:
+      - pattern: new java.util.Random(...)
+      - pattern: new Random(...)
+      - pattern: java.lang.Math.random()
+      - pattern: Math.random()
+
+  - id: atb.java.hash.weak-literal
+    languages: [java]
+    severity: ERROR
+    message: Weak message digest algorithm
+    metadata:
+      cwe: ["CWE-328: Use of Weak Hash"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    patterns:
+      - pattern: $MD.getInstance("$ALG", ...)
+      - metavariable-regex:
+          metavariable: $MD
+          regex: (java\.security\.)?MessageDigest
+      - metavariable-regex:
+          metavariable: $ALG
+          regex: (?i)^(md2|md4|md5|sha|sha-?1)$
+
+  - id: atb.java.hash.non-literal
+    languages: [java]
+    severity: INFO
+    message: Message digest algorithm is chosen at run time; check that it is strong
+    metadata:
+      cwe: ["CWE-328: Use of Weak Hash"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    patterns:
+      - pattern: $MD.getInstance($ALG, ...)
+      - metavariable-regex:
+          metavariable: $MD
+          regex: (java\.security\.)?MessageDigest
+      - pattern-not: $MD.getInstance("...", ...)
+
+  - id: atb.java.crypto.weak-literal
+    languages: [java]
+    severity: ERROR
+    message: Weak or ECB-mode cipher
+    metadata:
+      cwe: ["CWE-327: Use of a Broken or Risky Cryptographic Algorithm"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    patterns:
+      - pattern: $C.getInstance("$ALG", ...)
+      - metavariable-regex:
+          metavariable: $C
+          regex: (javax\.crypto\.)?Cipher
+      - metavariable-regex:
+          metavariable: $ALG
+          regex: (?i)^(des|desede|tripledes|rc2|rc4|arcfour|blowfish|aes|[^/]+/ecb/.*|des/.*|desede/.*)$
+
+  - id: atb.java.crypto.non-literal
+    languages: [java]
+    severity: INFO
+    message: Cipher transformation is chosen at run time; check that it is strong
+    metadata:
+      cwe: ["CWE-327: Use of a Broken or Risky Cryptographic Algorithm"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    patterns:
+      - pattern: $C.getInstance($ALG, ...)
+      - metavariable-regex:
+          metavariable: $C
+          regex: (javax\.crypto\.)?Cipher
+      - pattern-not: $C.getInstance("...", ...)
+
+  - id: atb.java.securecookie.not-secure
+    languages: [java]
+    severity: WARNING
+    message: Cookie is not marked Secure
+    metadata:
+      cwe: ["CWE-614: Sensitive Cookie in HTTPS Session Without 'Secure' Attribute"]
+      category: security
+      atb_rule_set: atb-semgrep-java-0.2
+    pattern: $COOKIE.setSecure(false)
