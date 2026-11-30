@@ -23,3 +23,6 @@ results/
 .DS_Store
 .idea/
 .vscode/
+
+# Human annotation sheets (publication policy pending, DESIGN §4.5)
+annotations/

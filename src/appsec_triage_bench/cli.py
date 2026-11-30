@@ -1,7 +1,8 @@
 """Command line: ``atb <command>``.
 
-v0.1 commands: fetch, verify, normalize, sanitize, run, export-public, methods.
-Not in v0.1 (DESIGN §13): build, scan, LLM triage, dedup (T1) and ranking (T2).
+Commands: fetch, verify, normalize, sanitize, split, run, export-public, methods,
+tools, deps, scan, t1, annotate. See README for which ones touch the network or need a
+container engine.
 """
 
 from __future__ import annotations
@@ -121,10 +122,86 @@ def _cmd_run(a: argparse.Namespace) -> int:
 
 
 def _cmd_methods(_: argparse.Namespace) -> int:
-    from .triagers.rule import REGISTRY
+    from .triagers.rule import registry
 
-    for mid, cls in REGISTRY.items():
+    for mid, cls in registry().items():
         print(f"{mid}\t{'p_tp' if cls.outputs_probability else 'decision only'}")
+    return 0
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _cmd_tools_fetch(a: argparse.Namespace) -> int:
+    from .scan.tools import fetch_codeql
+
+    path = fetch_codeql(a.spec, a.data_dir)
+    print(json.dumps({"codeql": str(path)}, indent=2))
+    return 0
+
+
+def _cmd_deps(a: argparse.Namespace) -> int:
+    from .pipeline import load_dataset
+    from .scan.tools import resolve_deps
+
+    ds = load_dataset(a.dataset, a.data_dir)
+    print(json.dumps(resolve_deps(ds, a.spec, a.data_dir, write_lock=a.write_lock), indent=2))
+    return 0
+
+
+def _cmd_scan(a: argparse.Namespace) -> int:
+    from .pipeline import load_dataset, sanitize_into_cache
+    from .sanitize.java import load_or_create_salt
+    from .scan.tools import build_scan_tree, scan_codeql, scan_semgrep
+
+    ds = load_dataset(a.dataset, a.data_dir)
+    if a.tree:
+        tree = Path(a.tree)
+    else:
+        salt, _ = load_or_create_salt(a.data_dir)
+        _, san, cache = sanitize_into_cache(ds, a.sanitize, a.data_dir, salt)
+        tree = build_scan_tree(ds, san, cache, a.data_dir)
+    out = Path(a.out)
+    if a.tool == "semgrep":
+        rec = scan_semgrep(tree, out, a.spec or "specs/tools/semgrep-ce.yaml", REPO_ROOT)
+    else:
+        rec = scan_codeql(tree, out, a.spec or "specs/tools/codeql-cli.yaml", a.data_dir, ds,
+                          REPO_ROOT)
+    print(json.dumps(rec, indent=2, sort_keys=True))
+    return 0
+
+
+def _cmd_t1_prepare(a: argparse.Namespace) -> int:
+    from .dedup.run import prepare
+    from .pipeline import load_dataset
+
+    ds = load_dataset(a.dataset, a.data_dir)
+    print(json.dumps(prepare(ds, a.out_dir, a.data_dir, a.seed), indent=2))
+    return 0
+
+
+def _cmd_t1_run(a: argparse.Namespace) -> int:
+    from .dedup.run import run
+
+    res = run(a.experiment, a.results_dir, data_dir=a.data_dir)
+    out = Path(a.results_dir) / res["run_id"]
+    print((out / "report.md").read_text(encoding="utf-8"))
+    print(f"wrote {out}/")
+    return 0
+
+
+def _cmd_annotate_sample(a: argparse.Namespace) -> int:
+    from .annotate import sample_items
+
+    n = sample_items(a.run_dir, a.out, a.n, a.seed, a.data_dir)
+    print(f"wrote {n} items to {a.out} (labels empty: to be filled by two people)")
+    return 0
+
+
+def _cmd_annotate_agreement(a: argparse.Namespace) -> int:
+    from .annotate import agreement
+
+    print(json.dumps(agreement(a.first, a.second), indent=2, sort_keys=True))
     return 0
 
 
@@ -192,8 +269,65 @@ def build_parser() -> argparse.ArgumentParser:
                         "data_dir or ./data)")
     r.set_defaults(func=_cmd_run)
 
-    m = sub.add_parser("methods", help="list v0.1 triage methods")
+    m = sub.add_parser("methods", help="list triage methods")
     m.set_defaults(func=_cmd_methods)
+
+    t = sub.add_parser("tools", help="analysis tool binaries")
+    tsub = t.add_subparsers(dest="tools_cmd", required=True)
+    tf = tsub.add_parser("fetch", help="download and verify the CodeQL bundle (network)")
+    tf.add_argument("--spec", default="specs/tools/codeql-cli.yaml")
+    tf.add_argument("--data-dir", default="data")
+    tf.set_defaults(func=_cmd_tools_fetch)
+
+    d = sub.add_parser("deps", help="dataset build dependencies (for CodeQL types)")
+    dsub = d.add_subparsers(dest="deps_cmd", required=True)
+    dr = dsub.add_parser("resolve", help="resolve Maven deps in a container (network) "
+                                         "and check them against the committed lock")
+    dr.add_argument("--dataset", required=True)
+    dr.add_argument("--spec", default="specs/tools/maven-deps-benchmark-java.yaml")
+    dr.add_argument("--write-lock", action="store_true")
+    dr.add_argument("--data-dir", default="data")
+    dr.set_defaults(func=_cmd_deps)
+
+    sc = sub.add_parser("scan", help="run Semgrep CE or CodeQL in a local container "
+                                     "(--network none) and write SARIF")
+    sc.add_argument("--tool", choices=["semgrep", "codeql"], required=True)
+    sc.add_argument("--dataset", required=True)
+    sc.add_argument("--sanitize", default="specs/sanitize/benchmark-java.yaml")
+    sc.add_argument("--tree", help="scan this directory instead of the sanitised tree "
+                                   "(used for T1 trees)")
+    sc.add_argument("--spec", help="tool spec (default: specs/tools/<tool>...)")
+    sc.add_argument("--out", required=True)
+    sc.add_argument("--data-dir", default="data")
+    sc.set_defaults(func=_cmd_scan)
+
+    t1 = sub.add_parser("t1", help="T1 de-duplication on constructed ground truth")
+    t1sub = t1.add_subparsers(dest="t1_cmd", required=True)
+    tp = t1sub.add_parser("prepare", help="write base/revision/composite trees + records")
+    tp.add_argument("--dataset", required=True)
+    tp.add_argument("--out-dir", required=True)
+    tp.add_argument("--seed", type=int, default=20261130)
+    tp.add_argument("--data-dir", default="data")
+    tp.set_defaults(func=_cmd_t1_prepare)
+    tr = t1sub.add_parser("run", help="score dd-* methods on scanned T1 trees")
+    tr.add_argument("experiment")
+    tr.add_argument("--results-dir", default="results")
+    tr.add_argument("--data-dir", default=None)
+    tr.set_defaults(func=_cmd_t1_run)
+
+    an = sub.add_parser("annotate", help="human annotation tooling (labels are not made here)")
+    ansub = an.add_subparsers(dest="annotate_cmd", required=True)
+    asmp = ansub.add_parser("sample", help="stratified annotation sheet from a run")
+    asmp.add_argument("run_dir")
+    asmp.add_argument("--out", required=True)
+    asmp.add_argument("--n", type=int, default=100)
+    asmp.add_argument("--seed", type=int, default=1)
+    asmp.add_argument("--data-dir", default="data")
+    asmp.set_defaults(func=_cmd_annotate_sample)
+    aag = ansub.add_parser("agreement", help="Cohen's kappa between two filled sheets")
+    aag.add_argument("first")
+    aag.add_argument("second")
+    aag.set_defaults(func=_cmd_annotate_agreement)
     return p
 
 
