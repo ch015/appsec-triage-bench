@@ -20,12 +20,16 @@ working independently. Nothing in the code invents labels.
    uv run atb annotate sample results/<run_id> --out annotations/round1/sheet.csv --n 100
    ```
 
-   This writes `sheet.csv` (labels empty) and `sheet.key.json` (gold and test-case names).
+   This writes `sheet.csv` (labels empty), `files/` (sanitised copies of the sampled cases)
+   and `sheet.key.json` (gold and test-case names). Run it from the directory and with the
+   `--data-dir` that the run used.
    **Do not open the key file before both annotators finish.**
 2. Copy `sheet.csv` to `sheet.A.csv` and `sheet.B.csv`; each annotator fills only their copy.
-3. For each item, open the file at `start_line` in the *original* dataset
-   (`data/<dataset>/...`), read the whole method, and set `label` to `TP`, `FP` or
-   `uncertain`. Fill `annotator` (a pseudonym), `minutes` and, for `uncertain`, `notes`.
+3. For each item, open the file named in `file` (relative to the sheet: the generator
+   copies the **sanitised** version of each sampled case into `files/`, the same view the
+   triage methods get; lines are preserved, so `start_line` is correct). Read the whole
+   method and set `label` to `TP`, `FP` or `uncertain`. Do not open the original dataset
+   files: their names and comments reveal the answer. Fill `annotator` (a pseudonym), `minutes` and, for `uncertain`, `notes`.
    - TP: untrusted input can reach the reported sink at that place without effective
      neutralisation, or the reported API misuse (weak algorithm, insecure flag) is real.
    - FP: the value at the sink is constant, sanitised, or the dangerous branch cannot run.
