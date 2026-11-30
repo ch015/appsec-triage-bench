@@ -283,18 +283,18 @@ def test_real_provider_needs_explicit_opt_in_and_caps(monkeypatch):
     for k in ("ATB_ALLOW_PAID_API", "ANTHROPIC_API_KEY", "ATB_LLM_MAX_CALLS"):
         monkeypatch.delenv(k, raising=False)
     with pytest.raises(llm.LLMConfigError, match="disabled"):
-        llm.LLMZeroShot(provider="anthropic", prices={"input": 2, "output": 10})
+        llm.LLMZeroShot(provider="anthropic", model="m", prices={"input": 2, "output": 10})
     monkeypatch.setenv("ATB_ALLOW_PAID_API", "1")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "replace-me-not-a-real-key")
     monkeypatch.setenv("ATB_LLM_MAX_CALLS", "1")
     monkeypatch.setenv("ATB_LLM_MAX_TOKENS", "10000")
     monkeypatch.setenv("ATB_LLM_COST_CAP_USD", "1")
     with pytest.raises(llm.LLMConfigError, match="ANTHROPIC_API_KEY"):
-        llm.LLMZeroShot(provider="anthropic", prices={"input": 2, "output": 10})
+        llm.LLMZeroShot(provider="anthropic", model="m", prices={"input": 2, "output": 10})
     monkeypatch.delenv("ATB_LLM_COST_CAP_USD")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     with pytest.raises(llm.LLMConfigError, match="ATB_LLM_COST_CAP_USD"):
-        llm.LLMZeroShot(provider="anthropic", prices={"input": 2, "output": 10})
+        llm.LLMZeroShot(provider="anthropic", model="m", prices={"input": 2, "output": 10})
 
 
 def test_budget_stops_calls_before_they_happen():

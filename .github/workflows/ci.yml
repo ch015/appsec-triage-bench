@@ -35,15 +35,28 @@ jobs:
         run: uv run pytest -q
       - name: Sample fixture is reproducible
         run: uv run python scripts/make_sample_fixture.py --check
-      - name: Sample run twice per phase, results must be byte-identical
+      - name: Sample runs twice, results must be byte-identical
         run: |
-          for phase in dev test; do
-            uv run atb run experiments/sample-fp-rule.yaml --phase $phase \
-              --data-dir /tmp/data-a --results-dir /tmp/run-a-$phase > /dev/null
-            uv run atb run experiments/sample-fp-rule.yaml --phase $phase \
-              --data-dir /tmp/data-b --results-dir /tmp/run-b-$phase > /dev/null
-            a=$(ls /tmp/run-a-$phase); b=$(ls /tmp/run-b-$phase)
+          check() {  # $1 = label, rest = command writing into the results dir given last
+            a=$(ls /tmp/run-a-$1); b=$(ls /tmp/run-b-$1)
             test "$a" = "$b"
-            cmp /tmp/run-a-$phase/$a/results.json /tmp/run-b-$phase/$b/results.json
-            cmp /tmp/run-a-$phase/$a/report.md /tmp/run-b-$phase/$b/report.md
+            cmp /tmp/run-a-$1/$a/results.json /tmp/run-b-$1/$b/results.json
+            cmp /tmp/run-a-$1/$a/report.md /tmp/run-b-$1/$b/report.md
+          }
+          for phase in dev test; do
+            for x in a b; do
+              uv run atb run experiments/sample-fp-rule.yaml --phase $phase \
+                --data-dir /tmp/data-$x --results-dir /tmp/run-$x-$phase > /dev/null
+            done
+            check $phase
           done
+          for x in a b; do
+            uv run atb run experiments/sample-llm-mock.yaml \
+              --data-dir /tmp/data-$x --results-dir /tmp/run-$x-llm > /dev/null
+            uv run atb t1 run experiments/sample-t1.yaml \
+              --data-dir /tmp/data-$x --results-dir /tmp/run-$x-t1 > /dev/null
+          done
+          check llm
+          check t1
+      - name: LLM mock fixture is reproducible
+        run: uv run python scripts/make_llm_fixture.py --check
