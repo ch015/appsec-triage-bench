@@ -195,10 +195,23 @@ def run(experiment_path: str, results_dir: str = "results", *, data_dir: str | N
     fb = fingerprints(bf, lines("base"))
     fr = fingerprints(rf, lines("revision"))
     track_res = {}
+    op_of_case = {c: r["op"] for c, r in cases_rec.items()}
     for m in methods:
         pred = track(m, bf, rf, fb, fr, window)
-        track_res[m] = tracking_metrics(pred, gold_pairs, [f.finding_id for f in bf],
-                                        [f.finding_id for f in rf])
+        res = tracking_metrics(pred, gold_pairs, [f.finding_id for f in bf],
+                               [f.finding_id for f in rf])
+        # Tracking Accuracy per perturbation kind (m-06; DoD of v0.2 and H1a's subset).
+        by_op_ta: dict[str, Any] = {}
+        for op in sorted(set(op_of_case.values())):
+            b_ids = [f.finding_id for f in bf if op_of_case.get(stem(f.uri) or "") == op]
+            r_ids = [f.finding_id for f in rf if op_of_case.get(stem(f.uri) or "") == op]
+            sub_gold = {k: v for k, v in gold_pairs.items() if k in set(r_ids)}
+            sub_pred = {k: v for k, v in pred.items() if k in set(r_ids) and v in set(b_ids)}
+            by_op_ta[op] = {k: v for k, v in tracking_metrics(sub_pred, sub_gold, b_ids,
+                                                              r_ids).items()
+                            if k in ("pair_accuracy", "state_accuracy", "items")}
+        res["by_op"] = by_op_ta
+        track_res[m] = res
     stability: dict[str, Any] = {}
     by_op: dict[str, list[bool]] = defaultdict(list)
     for gid, fid in gold_pairs.items():
@@ -206,7 +219,12 @@ def run(experiment_path: str, results_dir: str = "results", *, data_dir: str | N
     for op, vals in sorted(by_op.items()):
         stability[op] = {"pairs": len(vals), "stable": sum(vals),
                          "S": sum(vals) / len(vals) if vals else None}
-    scored_ops = [op for op in by_op if op not in ("remove-file",)]
+    # Overall stability: perturbations whose expected fingerprint behaviour is "kept"
+    # (DESIGN §5.2b). rename-local is reported separately (tool-dependent), and cases where
+    # a perturbation could not be applied ("none") are not scored (m-06).
+    supplementary_ops = {"rename-local"}
+    excluded_ops = {"remove-file", "none"}
+    scored_ops = sorted(op for op in by_op if op not in supplementary_ops | excluded_ops)
     allv = [v for op in scored_ops for v in by_op[op]]
     results["temporal"] = {
         "base_findings": len(bf), "revision_findings": len(rf),
@@ -217,17 +235,64 @@ def run(experiment_path: str, results_dir: str = "results", *, data_dir: str | N
         "methods": track_res,
         "fingerprint_stability": {"fingerprint": "dd-fp key (native → partial → own)",
                                   "by_op": stability,
-                                  "overall": sum(allv) / len(allv) if allv else None},
+                                  "overall": sum(allv) / len(allv) if allv else None,
+                                  "overall_ops": scored_ops,
+                                  "supplementary": {op: stability[op] for op in
+                                                    sorted(supplementary_ops & set(stability))}},
     }
-    hashes = {display_path(p): sha256_file(p) for p in [experiment_path, *all_paths]}
-    run_id = f"{exp['id']}-" + sha256_text(repr(sorted(hashes.values())) + __version__)[:12]
+    # run_id (m-10): code, dataset, experiment and the *normalised* findings, so a SARIF
+    # whose bytes change without changing its findings (CodeQL artifact indices) keeps it.
+    from ..pipeline import code_sha256, run_tier_of
+
+    code_hash = code_sha256()
+    findings_hash = sha256_text(repr([_norm_findings(fs) for fs in (ct, cf, bf, rf)]))
+    run_id = f"{exp['id']}-" + sha256_text(chr(31).join(
+        [__version__, code_hash, findings_hash,
+         # settings only; inputs enter by content (findings, records), never by path
+         repr((exp["id"], window, methods, sha256_file(exp["cwe_map"]))),
+         sha256_file(exp["temporal"]["record"]), sha256_file(exp["composite"]["record"]),
+         repr(sorted(ds.verified["files"].items()))]))[:12]
+    tier = run_tier_of([{"path": p} for p in all_paths])  # V-02: from scan records
     results["run_id"] = run_id
-    results["inputs_sha256"] = hashes
+    results["tier"] = tier
+    results["normalised_findings_sha256"] = findings_hash
     out = Path(results_dir) / run_id
-    out.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
     write_json(out / "results.json", results)
     (out / "report.md").write_text(render(results), encoding="utf-8")
+    write_json(out / "manifest.json", _manifest(run_id, code_hash, findings_hash, tier, ds,
+                                                {display_path(p): sha256_file(p)
+                                                 for p in [experiment_path, *all_paths]}))
+    from ..pipeline import _write_publishable
+
+    _write_publishable(out, tier)
     return results
+
+
+def _norm_findings(fs: list[Finding]) -> list[tuple]:
+    return sorted((f.tool, f.rule_id or "", f.uri or "", f.start_line or 0, f.start_col or 0,
+                   tuple(f.cwe), f.kind) for f in fs)
+
+
+def _manifest(run_id: str, code_hash: str, findings_hash: str, tier: str, ds,
+              inputs: dict[str, str]) -> dict[str, Any]:
+    import platform
+    import sys
+    from datetime import UTC, datetime
+
+    from ..manifest import _git, installed_distributions
+
+    return {"schema": "atb-t1-manifest/0.2", "run_id": run_id, "tier": tier,
+            "package_version": __version__, "code_sha256": code_hash,
+            "normalised_findings_sha256": findings_hash,
+            "created_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "git": _git(), "python": sys.version.split()[0],
+            "platform": {"system": platform.system(), "machine": platform.machine()},
+            "dependencies": installed_distributions(),
+            "inputs_sha256": dict(sorted(inputs.items())),
+            "dataset_verified": ds.verified}
 
 
 def _f(v: Any) -> str:
@@ -235,8 +300,11 @@ def _f(v: Any) -> str:
 
 
 def render(r: dict[str, Any]) -> str:
-    lines = [f"# T1 de-duplication: {r['experiment']['id']}", "",
-             f"- run_id: `{r['run_id']}`, line window {r['window']}", ""]
+    lines = [f"# T1 de-duplication: {r['experiment']['id']}", ""]
+    if r.get("tier") == "local":
+        lines += ["> **LOCAL TIER**: inputs include local-tier tool output (e.g. CodeQL). Do "
+                  "not publish these results (DESIGN §4.5-5).", ""]
+    lines += [f"- run_id: `{r['run_id']}`, line window {r['window']}", ""]
     for key, title in (("composite", "Composite set (two cases per file)"),
                        ("cross_tool", "Cross-tool on original files (sanity check only)")):
         sec = r[key]
@@ -254,11 +322,20 @@ def render(r: dict[str, Any]) -> str:
     lines += ["## Temporal tracking (base → perturbed revision)", "",
               f"gold: matched {t['gold_matched']}, new {t['gold_new']}, absent {t['gold_absent']}"
               f"; perturbations per case: {t['ops']}", "",
-              "| method | Tracking Accuracy |", "|---|---|"]
+              "| method | Tracking Accuracy (pair) | state accuracy |", "|---|---|---|"]
     for m, v in t["methods"].items():
-        lines.append(f"| {m} | {_f(v['tracking_accuracy'])} |")
+        lines.append(f"| {m} | {_f(v['pair_accuracy'])} | {_f(v['state_accuracy'])} |")
+    ops = sorted({op for v in t["methods"].values() for op in v.get("by_op", {})})
+    if ops:
+        lines += ["", "Tracking Accuracy (pair) by perturbation:", "",
+                  "| method | " + " | ".join(ops) + " |", "|---|" + "---|" * len(ops)]
+        for m, v in t["methods"].items():
+            lines.append(f"| {m} | " + " | ".join(
+                _f(v["by_op"].get(op, {}).get("pair_accuracy")) for op in ops) + " |")
     fs = t["fingerprint_stability"]
-    lines += ["", f"Fingerprint Stability ({fs['fingerprint']}): overall {_f(fs['overall'])}", "",
+    lines += ["", f"Fingerprint Stability ({fs['fingerprint']}): overall {_f(fs['overall'])} "
+              f"over {', '.join(fs.get('overall_ops', []))}; rename-local reported separately "
+              "(tool-dependent, DESIGN §5.2b)", "",
               "| perturbation | pairs | S |", "|---|---|---|"]
     for op, v in fs["by_op"].items():
         lines.append(f"| {op} | {v['pairs']} | {_f(v['S'])} |")

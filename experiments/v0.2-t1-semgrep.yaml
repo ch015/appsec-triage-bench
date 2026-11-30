@@ -1,0 +1,18 @@
+# T1 on OWASP BenchmarkJava with Semgrep CE only (PUBLIC tier; numbers may be published).
+# Same trees and scans as v0.2-t1-benchmark.yaml, without the CodeQL SARIF. With one tool
+# the "cross_tool" section is a same-tool sanity check (gold rule ≈ dd-loc-cwe).
+#   uv run atb t1 run experiments/v0.2-t1-semgrep.yaml
+id: v0.2-t1-semgrep
+dataset: specs/datasets/owasp-benchmark-java.yaml
+cwe_map: specs/cwe/benchmark-java.yaml
+window: 5
+methods: [dd-none, dd-exact, dd-fp, dd-loc-cwe]
+cross_tool:
+  sarif: [scans/t1/base.semgrep.sarif]
+composite:
+  record: scans/t1/composite.record.json
+  sarif: [scans/t1/composite.semgrep.sarif]
+temporal:
+  record: scans/t1/temporal.record.json
+  base_sarif: scans/t1/base.semgrep.sarif
+  revision_sarif: scans/t1/revision.semgrep.sarif

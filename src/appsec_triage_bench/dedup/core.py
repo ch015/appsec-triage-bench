@@ -225,27 +225,34 @@ def track(method: str, base: list[Finding], rev: list[Finding], fp_base: dict[st
 
 def tracking_metrics(pred: dict[str, str], gold: dict[str, str], base_ids: list[str],
                      rev_ids: list[str]) -> dict[str, Any]:
-    """Tracking Accuracy over base ∪ revision findings with a state confusion matrix.
+    """Two accuracies over base ∪ revision findings, each finding counted once (m-07).
 
-    A revision finding is correct if its predicted partner equals the gold partner (or
-    both say "new"); a base finding is correct if it is matched to its gold partner or
-    both say "absent"."""
+    * ``state_accuracy`` (DESIGN §6.2): predicted state {matched, new, absent} equals the
+      gold state.
+    * ``pair_accuracy`` (stricter): a revision finding is right only if its predicted
+      partner is the gold partner (or both say "new"); a base finding only if it is
+      matched to its gold partner (or both say "absent"). ``tracking_accuracy`` keeps
+      this stricter value for continuity with v0.2.
+    """
     inv_pred = {v: k for k, v in pred.items()}
     inv_gold = {v: k for k, v in gold.items()}
     states = ("matched", "new", "absent")
     conf = {g: dict.fromkeys(states, 0) for g in states}
-    correct = 0
+    pair_ok = state_ok = 0
     for r in rev_ids:
         gs = "matched" if r in gold else "new"
         ps = "matched" if r in pred else "new"
         conf[gs][ps] += 1
-        correct += int(gold.get(r) == pred.get(r))
+        state_ok += int(gs == ps)
+        pair_ok += int(gold.get(r) == pred.get(r))
     for b in base_ids:
         gs = "matched" if b in inv_gold else "absent"
         ps = "matched" if b in inv_pred else "absent"
         if gs == "absent":
             conf[gs][ps] += 1
-        correct += int(inv_gold.get(b) == inv_pred.get(b))
+        state_ok += int(gs == ps)
+        pair_ok += int(inv_gold.get(b) == inv_pred.get(b))
     total = len(base_ids) + len(rev_ids)
-    return {"tracking_accuracy": _ratio(correct, total), "items": total,
+    return {"tracking_accuracy": _ratio(pair_ok, total), "pair_accuracy": _ratio(pair_ok, total),
+            "state_accuracy": _ratio(state_ok, total), "items": total,
             "confusion_gold_by_pred": conf}
