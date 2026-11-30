@@ -1,0 +1,21 @@
+# T1 de-duplication on the synthetic sample (offline, committed SARIF).
+#   uv run atb t1 run experiments/sample-t1.yaml
+# The SARIF files in examples/sample/t1/ were produced by the real Semgrep CE 1.186.0
+# image with this project's rules (rules/semgrep/) on trees made by `atb t1 prepare`
+# (seed 20261130); fixture-sast.sarif is the imaginary tool of the T3 sample.
+id: sample-t1
+dataset: specs/datasets/sample.yaml
+cwe_map: specs/cwe/benchmark-java.yaml
+window: 5
+methods: [dd-none, dd-exact, dd-fp, dd-loc-cwe]
+cross_tool:
+  sarif:
+    - examples/sample/t1/base.semgrep.sarif
+    - examples/sample/scan/fixture-sast.sarif
+composite:
+  record: examples/sample/t1/composite.record.json
+  sarif: [examples/sample/t1/composite.semgrep.sarif]
+temporal:
+  record: examples/sample/t1/temporal.record.json
+  base_sarif: examples/sample/t1/base.semgrep.sarif
+  revision_sarif: examples/sample/t1/revision.semgrep.sarif

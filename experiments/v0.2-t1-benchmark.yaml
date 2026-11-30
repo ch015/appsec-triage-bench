@@ -1,0 +1,21 @@
+# T1 on OWASP BenchmarkJava (needs Docker; see README "v0.2 실제 도구 실행").
+#   uv run atb t1 prepare --dataset specs/datasets/owasp-benchmark-java.yaml --out-dir scans/t1
+#   uv run atb scan --tool semgrep --dataset specs/datasets/owasp-benchmark-java.yaml \
+#       --tree data/cache/t1/owasp-benchmark-java/seed-20261130/<base|revision|composite> \
+#       --out scans/t1/<base|revision|composite>.semgrep.sarif
+#   uv run atb scan --tool codeql ... --tree <base|composite> --out scans/t1/<base|composite>.codeql.sarif
+#   uv run atb t1 run experiments/v0.2-t1-benchmark.yaml
+id: v0.2-t1-benchmark
+dataset: specs/datasets/owasp-benchmark-java.yaml
+cwe_map: specs/cwe/benchmark-java.yaml
+window: 5
+methods: [dd-none, dd-exact, dd-fp, dd-loc-cwe]
+cross_tool:
+  sarif: [scans/t1/base.semgrep.sarif, scans/t1/base.codeql.sarif]
+composite:
+  record: scans/t1/composite.record.json
+  sarif: [scans/t1/composite.semgrep.sarif, scans/t1/composite.codeql.sarif]
+temporal:
+  record: scans/t1/temporal.record.json
+  base_sarif: scans/t1/base.semgrep.sarif
+  revision_sarif: scans/t1/revision.semgrep.sarif

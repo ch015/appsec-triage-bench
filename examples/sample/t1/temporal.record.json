@@ -1,0 +1,2604 @@
+{
+  "base_tree_sha256": "ee69deca1f5a72249c9a0a82f824a822af65a4f10eb01bcde310fa83892d0ab2",
+  "cases": {
+    "SampleCase00001": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00002": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00003": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00004": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00005": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00006": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00007": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00008": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00009": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00010": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00011": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00012": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00013": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00014": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00015": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00016": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00017": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00018": {
+      "line_map": {
+        "30": 34,
+        "31": 35
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00019": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00020": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00021": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00022": {
+      "line_map": {
+        "30": 34,
+        "31": 35
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00023": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00024": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00025": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00026": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00027": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00028": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00029": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00030": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00031": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00032": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00033": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00034": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00035": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          45,
+          "SampleCase00032"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00036": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00037": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00038": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00039": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00040": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          46,
+          "SampleCase00042"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00041": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00042": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00043": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00044": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00045": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00046": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00047": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00048": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00049": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00050": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00051": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00052": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00053": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00054": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00055": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          47,
+          "SampleCase00046"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00056": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00057": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00058": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00059": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00060": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00061": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00062": {
+      "line_map": {
+        "30": 34,
+        "31": 35
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00063": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          45,
+          "SampleCase00057"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00064": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00065": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00066": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00067": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00068": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00069": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          46,
+          "SampleCase00038"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00070": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00071": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00072": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00073": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00074": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00075": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00076": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00077": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00078": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00079": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00080": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00081": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          44,
+          "SampleCase00077"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00082": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33,
+        "31": 34
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00083": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00084": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          44,
+          "SampleCase00073"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00085": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00086": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00087": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00088": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00089": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00090": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00091": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          47,
+          "SampleCase00086"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00092": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00093": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00094": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00095": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00096": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          44,
+          "SampleCase00092"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00097": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00098": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00099": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          47,
+          "SampleCase00082"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00100": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00101": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00102": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00103": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00104": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          44,
+          "SampleCase00096"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00105": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00106": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00107": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00108": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00109": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00110": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          32,
+          46,
+          "SampleCase00113"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00111": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00112": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          45,
+          "SampleCase00143"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00113": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00114": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          32,
+          48,
+          "SampleCase00134"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00115": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00116": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00117": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          46,
+          "SampleCase00130"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00118": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00119": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00120": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00121": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00122": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33,
+        "31": 34
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00123": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00124": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00125": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00126": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00127": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00128": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00129": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00130": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00131": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00132": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00133": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00134": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          32,
+          47,
+          "SampleCase00135"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00135": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00136": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00137": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          45,
+          "SampleCase00131"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00138": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00139": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00140": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          44,
+          "SampleCase00124"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00141": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00142": {
+      "line_map": {
+        "30": 34,
+        "31": 35
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00143": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00144": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          44,
+          "SampleCase00121"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00145": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00146": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00147": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00148": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00149": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00150": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00151": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00152": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00153": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00154": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00155": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00156": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00157": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00158": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00159": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00160": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          44,
+          "SampleCase00164"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00161": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00162": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00163": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00164": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00165": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00166": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00167": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00168": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00169": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00170": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00171": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00172": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00173": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00174": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33,
+        "31": 34
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00175": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00176": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00177": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00178": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          32,
+          48,
+          "SampleCase00166"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00179": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00180": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00181": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00182": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00183": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00184": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00185": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00186": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00187": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          45,
+          "SampleCase00196"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00188": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00189": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00190": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00191": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00192": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00193": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          44,
+          "SampleCase00185"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00194": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00195": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          45,
+          "SampleCase00216"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00196": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          46,
+          "SampleCase00198"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00197": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00198": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00199": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          46,
+          "SampleCase00191"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00200": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00201": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00202": {
+      "line_map": {
+        "30": 34,
+        "31": 35
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00203": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00204": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00205": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00206": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00207": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00208": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00209": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00210": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          32,
+          46,
+          "SampleCase00196"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00211": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00212": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          30,
+          44,
+          "SampleCase00189"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00213": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00214": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33,
+        "31": 34
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00215": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00216": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00217": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00218": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33,
+        "31": 34
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00219": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00220": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00221": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00222": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          32,
+          46,
+          "SampleCase00244"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00223": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00224": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00225": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00226": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          32,
+          46,
+          "SampleCase00221"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00227": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00228": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00229": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00230": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00231": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00232": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00233": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00234": {
+      "line_map": {
+        "30": 34,
+        "31": 35
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00235": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00236": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00237": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00238": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00239": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00240": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00241": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00242": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00243": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00244": {
+      "line_map": {
+        "28": 32,
+        "29": 33
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00245": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00246": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00247": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00248": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00249": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00250": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33,
+        "31": 34
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00251": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00252": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00253": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00254": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00255": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00256": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00257": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00258": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00259": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00260": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00261": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          46,
+          "SampleCase00266"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00262": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00263": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00264": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          46,
+          "SampleCase00269"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00265": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00266": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00267": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00268": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00269": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00270": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00271": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00272": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          46,
+          "SampleCase00253"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00273": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          46,
+          "SampleCase00267"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00274": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00275": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00276": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          46,
+          "SampleCase00267"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00277": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00278": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00279": {
+      "line_map": {},
+      "new_ranges": [
+        [
+          31,
+          46,
+          "SampleCase00275"
+        ]
+      ],
+      "op": "add-vulnerability",
+      "removed": false
+    },
+    "SampleCase00280": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00281": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "reformat",
+      "removed": false
+    },
+    "SampleCase00282": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "rename-local",
+      "removed": false
+    },
+    "SampleCase00283": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00284": {
+      "line_map": {
+        "16": 19,
+        "17": 20,
+        "18": 21,
+        "19": 22,
+        "20": 23,
+        "21": 24,
+        "22": 25,
+        "23": 26,
+        "24": 27,
+        "25": 28,
+        "26": 29,
+        "27": 30,
+        "28": 31,
+        "29": 32,
+        "30": 33
+      },
+      "new_ranges": [],
+      "op": "insert-lines",
+      "removed": false
+    },
+    "SampleCase00285": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "remove-file",
+      "removed": true
+    },
+    "SampleCase00286": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    },
+    "SampleCase00287": {
+      "line_map": {},
+      "new_ranges": [],
+      "op": "none",
+      "removed": false
+    },
+    "SampleCase00288": {
+      "line_map": {
+        "29": 33,
+        "30": 34
+      },
+      "new_ranges": [],
+      "op": "unrelated-code",
+      "removed": false
+    }
+  },
+  "dataset": "sample",
+  "kind": "temporal",
+  "seed": 20261130,
+  "tree_sha256": "bf582f28d54dcce87de8d6e87803d84b09e85a8df0d7ab5cc985301c9acf0999"
+}
