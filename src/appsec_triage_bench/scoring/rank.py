@@ -27,8 +27,9 @@ def _metrics_for_order(rels: list[int]) -> dict[str, float | None]:
     pos = sum(rels)
     out: dict[str, float | None] = {}
     ideal = sorted(rels, reverse=True)
-    for k in (*K_FIXED, max(1, math.ceil(0.1 * n))):
-        name = f"nDCG@{k}" if k in K_FIXED else "nDCG@10%"
+    # Named by kind, not by k: when ceil(0.1 n) equals 10 or 50 the names must not collide.
+    for name, k in (*((f"nDCG@{kk}", kk) for kk in K_FIXED),
+                    ("nDCG@10%", max(1, math.ceil(0.1 * n)))):
         idcg = _dcg(ideal, k)
         out[name] = _dcg(rels, k) / idcg if idcg else None
     if pos:
