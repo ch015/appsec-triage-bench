@@ -285,14 +285,6 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
         roles["uv_lock"] = str(uv_lock)
     role_hash = {r: sha256_file(p) for r, p in roles.items()}
     code_hash = code_sha256()
-    run_id = (f"{exp['id']}-{phase}-" + sha256_text(chr(31).join(
-        [__version__, code_hash, phase, *(f"{r}={h}" for r, h in sorted(role_hash.items())),
-         repr(sorted(ds.verified["files"].items())),
-         repr(sorted((k, v["sha256"]) for k, v in ds.verified["trees"].items()))]))[:12])
-    out = Path(results_dir) / run_id
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
     layout = ds.spec["layout"]
 
     # 1. normalise
@@ -305,7 +297,6 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
         norm_stats[display_path(s["path"])] = st
     for f in findings:
         require_valid(f.to_dict(), "finding.schema.json")
-    write_jsonl(out / "findings.jsonl", (f.to_dict() for f in findings))
 
     # 2. sanitise into the local cache (never into results/), mask IDs for everything downstream
     san_spec, san, cache = sanitize_into_cache(ds, exp["sanitize"], data_dir, salt)
@@ -319,6 +310,31 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
                           alias=san.alias)
     for g in gold:
         require_valid(g, "gold.schema.json")
+
+    # 3b. refuse silent garbage (V-01): SARIF scanned on another sanitised tree, or most
+    # findings not mapping to any test case, must fail instead of yielding all-N/A results.
+    check_scan_provenance(exp["sarif"], san_spec, salt)
+    unmapped = sum(1 for g in gold if g["reason"] in ("not-a-test-case", "unknown-test-case"))
+    min_mapped = float(exp.get("min_mapped_fraction", 0.5))
+    if findings and (len(findings) - unmapped) / len(findings) < min_mapped:
+        raise ValueError(
+            f"only {100 * (len(findings) - unmapped) / len(findings):.1f}% of findings map to "
+            f"a test case (minimum {100 * min_mapped:.0f}%). Was the SARIF scanned on a tree "
+            "sanitised with another salt or data directory? Re-run `atb scan` with this "
+            "--data-dir.")
+    mapping_hash = sha256_text(repr(sorted((g["finding_id"], g["test_case"], g["label"])
+                                           for g in gold)))
+    run_tier = run_tier_of(exp["sarif"])
+    run_id = (f"{exp['id']}-{phase}-" + sha256_text(chr(31).join(
+        [__version__, code_hash, phase, mapping_hash,
+         *(f"{r}={h}" for r, h in sorted(role_hash.items())),
+         repr(sorted(ds.verified["files"].items())),
+         repr(sorted((k, v["sha256"]) for k, v in ds.verified["trees"].items()))]))[:12])
+    out = Path(results_dir) / run_id
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    write_jsonl(out / "findings.jsonl", (f.to_dict() for f in findings))
     write_jsonl(out / "gold.jsonl", gold)
 
     # 4. split (stratified by the dataset truth; methods never see it)
@@ -405,10 +421,22 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
         "rk-level": rank_metrics([level_score(e.finding.level, e.finding.rank)
                                   for e in eval_examples], rels, seed=rank_seed),
     }
+    llm_sessions = {}
     for m_cfg in exp["methods"]:
-        if m_cfg["id"] == "fp-llm-0shot" and m_cfg.get("params", {}).get("provider") != "mock":
-            m_cfg = {**m_cfg, "params": {**m_cfg.get("params", {}),
-                                         "cache_dir": str(Path(data_dir) / "cache" / "llm")}}
+        if m_cfg["id"] == "fp-llm-0shot":
+            # One session (provider, budget, usage) for every fold of this method (V-03);
+            # the budget ledger in the data directory makes the caps cumulative.
+            from .triagers.llm import LLMSession
+
+            p = dict(m_cfg.get("params", {}))
+            llm_dir = Path(data_dir) / "cache" / "llm"
+            session = LLMSession(p.get("provider", "mock"), p.get("fixture"),
+                                 p.get("record_fixture", False), p.get("model"),
+                                 p.get("prices"), str(llm_dir / "ledger.jsonl"))
+            llm_sessions[m_cfg["id"]] = session
+            if session.provider.name != "mock":
+                p["cache_dir"] = str(llm_dir / "responses")
+            m_cfg = {**m_cfg, "params": {**p, "_session": session}}
         entry, decisions, cl = _evaluate(m_cfg, plan, cluster_of, taus, min_cat, b_iter, seed,
                                          category_of)
         if entry["outputs_probability"]:
@@ -416,7 +444,7 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
                 [d["p_tp"] if d["p_tp"] is not None else -1.0 for d in decisions], rels,
                 seed=rank_seed)
         entry["eval"] = "test" if phase == "test" else "dev-cv"
-        if phase == "dev":
+        if phase == "dev" and m_cfg["id"] not in llm_sessions:
             full = make(m_cfg["id"], m_cfg.get("params"))
             full.fit(dev)
             entry["params"] = full.params()
@@ -483,6 +511,7 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
         "schema": "atb-results/0.2",
         "run_id": run_id,
         "phase": phase,
+        "tier": run_tier,
         "prereg": prereg,
         "package_version": __version__,
         "code_sha256": code_hash,
@@ -506,6 +535,9 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
                     "bootstrap_iterations": b_iter, "permutation_iterations": p_iter,
                     "seed": seed},
         "methods": results_methods,
+        "llm_usage": ({mid: s_.usage() for mid, s_ in llm_sessions.items()}
+                      if len(llm_sessions) > 1 else
+                      next(iter(llm_sessions.values())).usage() if llm_sessions else None),
         "leakage": leakage,
         "ranking": ranking,
         "comparisons": comparisons,
@@ -519,15 +551,51 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
         run_id, exp, inputs, ds.verified, argv or [], phase=phase, prereg=prereg,
         salt={"sha256": sha256_text(salt), "source": salt_source},
         uv_lock_sha256=role_hash.get("uv_lock")))
-    _write_publishable(out)
+    _write_publishable(out, run_tier)
     return results
 
 
-def _write_publishable(out: Path) -> None:
+def check_scan_provenance(sarifs: list[dict[str, Any]], san_spec: SanitizeSpec,
+                          salt: str) -> None:
+    """Compare each SARIF's ``.scan.json`` (if any) with the current sanitised tree."""
+    for s in sarifs:
+        rec_path = Path(s["path"]).with_suffix(".scan.json")
+        if not rec_path.is_file():
+            continue
+        san = read_json(rec_path).get("sanitized")
+        if not san:
+            continue
+        if san.get("salt_sha256") != sha256_text(salt):
+            raise ValueError(f"SARIF '{display_path(s['path'])}' was scanned on a tree made "
+                             "with a different sanitising salt (other data directory or "
+                             "ATB_SANITIZE_SALT); its opaque file names cannot be mapped. "
+                             "Re-run `atb scan` with this --data-dir.")
+        if san.get("spec_sha256") != san_spec.sha256:
+            raise ValueError(f"SARIF '{display_path(s['path'])}' was scanned on a tree made "
+                             "with a different sanitize spec; re-run `atb scan`.")
+
+
+def run_tier_of(sarifs: list[dict[str, Any]]) -> str:
+    """'local' if any input is local tier, by the experiment or by its scan record (V-02)."""
+    for s in sarifs:
+        if s.get("tier", "public") == "local":
+            return "local"
+        rec_path = Path(s["path"]).with_suffix(".scan.json")
+        if rec_path.is_file() and read_json(rec_path).get("tier") == "local":
+            return "local"
+    return "public"
+
+
+LOCAL_TIER_REASON = "run uses local-tier tool output: results are not published (DESIGN §4.5-5)"
+
+
+def _write_publishable(out: Path, tier: str = "public") -> None:
     files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
     pub, local = {}, {}
     for f in files:
-        if f in PUBLISHABLE:
+        if tier == "local" and f != "manifest.json":
+            local[f] = LOCAL_TIER_REASON
+        elif f in PUBLISHABLE:
             pub[f] = PUBLISHABLE[f]
         elif f.startswith("decisions/"):
             pub[f] = "finding IDs, decisions and scores; no code"
@@ -538,7 +606,6 @@ def _write_publishable(out: Path) -> None:
         else:
             local[f] = "not reviewed for publication"
     write_json(out / "publishable.json", {
-        "publishable": pub, "local_only": local,
+        "tier": tier, "publishable": pub, "local_only": local,
         "note": "Share only files under 'publishable'. Sanitised sources live in the local "
                 "data cache, never here."})
-

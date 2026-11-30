@@ -34,6 +34,11 @@ def render_markdown(r: dict[str, Any]) -> str:
     lines = [
         f"# Results: {r['experiment']['id']} (phase: {r['phase']})",
         "",
+    ]
+    if r.get("tier") == "local":
+        lines += ["> **LOCAL TIER**: this run uses local-tier tool output. Do not publish these "
+                  "results (DESIGN §4.5-5).", ""]
+    lines += [
         f"- run_id: `{r['run_id']}` (package {r['package_version']})",
         f"- dataset: {r['dataset']['name']} ({r['dataset']['cases']} test cases, "
         "checksums verified)",
