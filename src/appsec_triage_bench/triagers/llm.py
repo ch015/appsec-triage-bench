@@ -148,6 +148,10 @@ class MockProvider(Provider):
 
 @dataclass
 class Budget:
+    """Caps on calls, tokens and USD. With a ``ledger`` file the caps are cumulative over
+    every run that uses the same data directory (V-03): spent amounts are read from the
+    ledger at start and every call is appended to it. Delete the ledger to reset."""
+
     max_calls: int
     max_tokens: int
     max_usd: float
@@ -156,7 +160,15 @@ class Budget:
     calls: int = 0
     tokens: int = 0
     usd: float = 0.0
+    ledger: Path | None = None
     log: list[dict[str, Any]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if self.ledger is not None and self.ledger.is_file():
+            for row in read_jsonl(self.ledger):
+                self.calls += int(row["calls"])
+                self.tokens += int(row["input_tokens"]) + int(row["output_tokens"])
+                self.usd += float(row["usd"])
 
     def before(self, req: dict[str, Any]) -> None:
         worst_in = len(json.dumps(req)) // 2 + 1  # generous: ~2 chars per token
@@ -169,11 +181,20 @@ class Budget:
         if self.usd + worst_usd > self.max_usd:
             raise BudgetExceeded(f"cost cap ${self.max_usd} would be exceeded")
 
-    def after(self, usage: dict[str, Any]) -> None:
+    def after(self, usage: dict[str, Any], model: str = "") -> float:
+        usd = (usage["input_tokens"] * self.usd_per_mtok_in
+               + usage["output_tokens"] * self.usd_per_mtok_out) / 1e6
         self.calls += 1
         self.tokens += usage["input_tokens"] + usage["output_tokens"]
-        self.usd += (usage["input_tokens"] * self.usd_per_mtok_in
-                     + usage["output_tokens"] * self.usd_per_mtok_out) / 1e6
+        self.usd += usd
+        if self.ledger is not None:
+            self.ledger.parent.mkdir(parents=True, exist_ok=True)
+            with self.ledger.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"calls": 1, "model": model, "usd": usd,
+                                     "input_tokens": usage["input_tokens"],
+                                     "output_tokens": usage["output_tokens"]},
+                                    sort_keys=True) + "\n")
+        return usd
 
 
 Transport = Callable[[str, dict[str, str], bytes], dict[str, Any]]
@@ -203,8 +224,10 @@ class AnthropicProvider(Provider):
     def check_opt_in(env: dict[str, str]) -> str:
         """Raise unless the user explicitly opted in; return the API key."""
         if env.get("ATB_ALLOW_PAID_API") != "1":
-            raise LLMConfigError("real LLM calls are disabled; set ATB_ALLOW_PAID_API=1 "
-                                 "and the caps in .env to opt in")
+            raise LLMConfigError("real LLM calls are disabled; to opt in, export the "
+                                 "environment variables ATB_ALLOW_PAID_API=1, "
+                                 "ANTHROPIC_API_KEY, ATB_LLM_MAX_CALLS, ATB_LLM_MAX_TOKENS "
+                                 "and ATB_LLM_COST_CAP_USD (no file is read)")
         key = env.get("ANTHROPIC_API_KEY", "")
         if not key or key.startswith("replace-me"):
             raise LLMConfigError("ANTHROPIC_API_KEY is not set")
@@ -221,19 +244,62 @@ class AnthropicProvider(Provider):
                        if b.get("type") == "text")
         usage = {"input_tokens": int(data.get("usage", {}).get("input_tokens", 0)),
                  "output_tokens": int(data.get("usage", {}).get("output_tokens", 0))}
-        self.budget.after(usage)
-        return {"text": text, **usage}
+        usd = self.budget.after(usage, req.get("model", ""))
+        return {"text": text, **usage, "usd": usd}
 
 
-def budget_from_env(env: dict[str, str], prices: dict[str, float]) -> Budget:
-    try:
-        return Budget(max_calls=int(env["ATB_LLM_MAX_CALLS"]),
-                      max_tokens=int(env["ATB_LLM_MAX_TOKENS"]),
-                      max_usd=float(env["ATB_LLM_COST_CAP_USD"]),
-                      usd_per_mtok_in=float(prices["input"]),
-                      usd_per_mtok_out=float(prices["output"]))
-    except KeyError as exc:
-        raise LLMConfigError(f"opt-in needs {exc.args[0]} (calls, tokens and USD caps)") from exc
+def budget_from_env(env: dict[str, str], prices: dict[str, float],
+                    ledger: Path | None = None) -> Budget:
+    missing = [k for k in ("ATB_LLM_MAX_CALLS", "ATB_LLM_MAX_TOKENS", "ATB_LLM_COST_CAP_USD")
+               if k not in env]
+    if missing:
+        raise LLMConfigError(f"opt-in needs the environment variable(s) {', '.join(missing)} "
+                             "(calls, tokens and USD caps)")
+    return Budget(max_calls=int(env["ATB_LLM_MAX_CALLS"]),
+                  max_tokens=int(env["ATB_LLM_MAX_TOKENS"]),
+                  max_usd=float(env["ATB_LLM_COST_CAP_USD"]),
+                  usd_per_mtok_in=float(prices["input"]),
+                  usd_per_mtok_out=float(prices["output"]), ledger=ledger)
+
+
+class LLMSession:
+    """One provider, one budget and one usage record for a whole ``atb run`` (V-03).
+
+    Every fold's method instance shares it, so caps and the reported totals cover the run
+    (and, through the ledger, every run in the same data directory)."""
+
+    def __init__(self, provider: str = "mock", fixture: str | None = None,
+                 record_fixture: bool = False, model: str | None = None,
+                 prices: dict[str, float] | None = None, ledger: str | None = None,
+                 _provider: Provider | None = None):
+        if _provider is not None:
+            self.provider = _provider
+        elif provider == "mock":
+            if not fixture:
+                raise ValueError("mock provider needs `fixture`")
+            self.provider = MockProvider(fixture, record=record_fixture)
+        elif provider == "anthropic":
+            env = dict(os.environ)
+            AnthropicProvider.check_opt_in(env)  # opt-in first, then the rest
+            if not model:
+                raise LLMConfigError("provider anthropic needs `model` in the experiment")
+            if not prices or "input" not in prices or "output" not in prices:
+                raise LLMConfigError("provider anthropic needs `prices: {input, output}` "
+                                     "(USD per million tokens, with the date read)")
+            self.provider = AnthropicProvider(
+                budget_from_env(env, prices, Path(ledger) if ledger else None), env=env)
+        else:
+            raise ValueError(f"unknown provider {provider!r}")
+        self.stats = {"requests": 0, "parse_failures": 0, "cache_hits": 0,
+                      "input_tokens": 0, "output_tokens": 0, "usd": 0.0}
+
+    def usage(self) -> dict[str, Any]:
+        budget = getattr(self.provider, "budget", None)
+        out = {"provider": self.provider.name, "calls": self.stats["requests"], **self.stats}
+        if budget is not None:
+            out["ledger_total"] = {"calls": budget.calls, "tokens": budget.tokens,
+                                   "usd": budget.usd}
+        return out
 
 
 # ---------------------------------------------------------------- method
@@ -246,28 +312,20 @@ class LLMZeroShot(Method):
     outputs_probability = True
 
     def __init__(self, provider: str = "mock", fixture: str | None = None,
-                 record_fixture: bool = False,
-                 model: str = "mock-model", radius: int = 12, max_tokens: int = 200,
-                 prices: dict[str, float] | None = None, cache_dir: str | None = None,
-                 tune_threshold: bool = False, _provider: Provider | None = None):
-        if _provider is not None:
-            self.provider = _provider
-        elif provider == "mock":
-            if not fixture:
-                raise ValueError("mock provider needs `fixture`")
-            self.provider = MockProvider(fixture, record=record_fixture)
-        elif provider == "anthropic":
-            env = dict(os.environ)
-            AnthropicProvider.check_opt_in(env)  # opt-in first, then the caps
-            self.provider = AnthropicProvider(budget_from_env(env, prices or {}), env=env)
-        else:
-            raise ValueError(f"unknown provider {provider!r}")
-        self.model, self.radius, self.max_tokens = model, radius, max_tokens
+                 record_fixture: bool = False, model: str | None = None, radius: int = 12,
+                 max_tokens: int = 200, prices: dict[str, float] | None = None,
+                 cache_dir: str | None = None, ledger: str | None = None,
+                 tune_threshold: bool = False, _provider: Provider | None = None,
+                 _session: LLMSession | None = None):
+        self.session = _session or LLMSession(provider, fixture, record_fixture, model,
+                                              prices, ledger, _provider)
+        self.provider = self.session.provider
+        self.model = model or ("mock-model" if self.provider.name == "mock" else model)
+        self.radius, self.max_tokens = radius, max_tokens
         self.cache = Path(cache_dir) if cache_dir else None
         self.tune = tune_threshold
         self.threshold = 0.5
-        self.stats = {"requests": 0, "parse_failures": 0, "cache_hits": 0,
-                      "input_tokens": 0, "output_tokens": 0}
+        self.stats = self.session.stats
         self._memo: dict[str, dict[str, Any] | None] = {}
 
     def _ask(self, ex: Example) -> dict[str, Any] | None:
@@ -285,6 +343,7 @@ class LLMZeroShot(Method):
             self.stats["requests"] += 1
             self.stats["input_tokens"] += resp.get("input_tokens", 0)
             self.stats["output_tokens"] += resp.get("output_tokens", 0)
+            self.stats["usd"] += resp.get("usd", 0.0)
             if cached is not None:
                 cached.parent.mkdir(parents=True, exist_ok=True)
                 cached.write_text(json.dumps(resp, sort_keys=True), encoding="utf-8")
