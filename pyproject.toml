@@ -1,7 +1,7 @@
 [project]
 name = "appsec-triage-bench"
-version = "0.1.0"
-description = "Reproducible benchmark for SAST/SCA finding triage (v0.1: false-positive judgement baselines)"
+version = "0.2.0"
+description = "Reproducible benchmark for SAST/SCA finding triage (v0.2: real SAST scans, T1 dedup, T2 ranking, mock LLM)"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]

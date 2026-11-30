@@ -1,6 +1,6 @@
 # appsec-triage-bench 설계 문서 (DESIGN.md)
 
-- 상태: **설계 v1 + v0.1 구현 진행 중 (패키지 0.1.0)**. 독립 검토 반영본. 구현된 범위와 남은 범위는 §13 v0.1 "진행 상황"에 적는다. 구현이 설계와 다른 곳은 해당 절에 "(v0.1 구현)"으로 표시한다.
+- 상태: **설계 v1 + v0.2 구현 (패키지 0.2.0)**. 독립 검토 반영본. 구현된 범위와 남은 범위는 §13의 v0.1·v0.2 "진행 상황"에 적는다. 구현이 설계와 다른 곳은 해당 절에 "(v0.1 구현)" 또는 "(v0.2 구현)"으로 표시한다.
 - 작성일: 2026-11-29 (v0), 개정 2026-11-29 (v1), v0.1 구현 반영 2026-11-29
 - 라이선스: MIT (본 저장소의 코드와 문서. 외부 데이터, 규칙, 도구는 각자의 라이선스와 약관을 따른다. §4 참조)
 
@@ -200,6 +200,22 @@ SCA 대상 프로젝트 선정 원칙(v0.3에서 확정): (1) OSI 승인 라이�
 | pip-audit | `pypa/pip-audit` | Apache-2.0 | ✅ | v2.10.1 (2026-06-10) | 공개(탐색적) | SCA(PyPI). SARIF·오프라인 모드가 없어 확증 판정에서 뺀다(§9.1) |
 | SARIF SDK | `microsoft/sarif-sdk` | MIT | ✅ | v5.8.0 (2026-10-14) | 공개 | SARIF 검증, 시점 간 매칭 외부 기준선 후보 |
 
+**실제 도구 실행 (v0.2 구현, 2026-11-30)**
+
+- 도구 정보는 `specs/tools/*.yaml`에 있다. `atb scan`은 이미지를 **digest로 고정**해 로컬 컨테이너 엔진(개발 기기는 Rancher Desktop의 moby, arm64)에서 실행한다. 원본 트리는 읽기 전용으로 마운트하고, 스캔은 `--network none`으로 돌린다. 이미지와 바이너리는 배포하지 않는다.
+- **Semgrep CE 1.186.0**(엔진 LGPL-2.1)은 **본 프로젝트가 작성한 규칙**(`rules/semgrep/java-servlet-security.yaml`, MIT, 13개)으로만 실행한다. 레지스트리 규칙은 쓰지 않는다. 엔진과 규칙 모두 결과 공개에 제약이 없으므로 **공개 층**이다.
+  - 규칙은 공개 CWE 설명과 Java API 지식만으로 작성했다. 작성자가 Benchmark를 알고 있다는 편향은 §4.5-7, §12에 따라 "자체 규칙" 한계로 적는다.
+  - Semgrep CE taint 분석은 함수 안에서만 흐름을 따라간다.
+  - BenchmarkJava 정제본 2,740개 파일 스캔은 약 44초다.
+- **CodeQL CLI 2.27.6**은 **로컬 층**이다. 번들(linux-arm64, SHA-256 `b582b902…`, 릴리스 체크섬 파일과 일치)은 `atb tools fetch`가 받는다. 결과는 공개하지 않고, `export_public`도 로컬 층 SARIF에 대해서는 건너뛴다.
+  - buildless Java 추출은 Maven에 클래스패스를 물어본다. 그래서 Maven 이미지(digest 고정)에서, `atb deps resolve`가 받고 잠금 파일(`specs/tools/benchmark-java-m2.lock.json`, jar·pom 733개의 SHA-256)과 대조한 의존성 사본을 로컬 저장소로 쓴다.
+  - Maven이 없으면 javac 오류가 143,915줄이고 taint 결과가 0건이었다. Maven을 쓰면 오류가 104줄이고 taint 결과가 나온다.
+  - 전체 `java-security-extended`(124개 쿼리)는 전체 의존성과 함께 약 1시간이 걸려 30분 상한을 넘었다. 그래서 Benchmark 범주 CWE에 해당하는 표준 쿼리 13개만 고른 `rules/codeql/java-benchmark-cwes.qls`를 쓴다. 다른 CWE의 결과는 정답에서 어차피 `incidental`이다.
+  - 소요 시간: DB 생성 약 2.5~3분, 분석 약 30초.
+  - 네트워크를 쓰는 단계는 `atb deps resolve`(Maven Central)와 `atb tools fetch`(GitHub 릴리스)뿐이다.
+- **⚖️ CodeQL 실행의 근거**: 아래 약관 해석 1항대로, 정제·섭동한 **로컬 사본**을 스캔하는 것은 "Open Source Codebase" 조항만으로는 분명하지 않다. v0.2는 과제 요청에 따라 "학술 연구" 조항과 OSI 라이선스 코드베이스(GPL-2.0) 분석 조항에 기대 개발 기기에서 한 번 실행했다. 결과는 로컬 층으로만 두고, README에 수치를 싣지 않으며, CI에서 실행하지 않는다. 법률 검토 전까지 이 상태를 유지한다.
+- SpotBugs + Find Security Bugs는 v0.2에서도 실행하지 않았다. 바이트코드 빌드가 필요하고, 이번 범위의 실도구는 Semgrep CE와 CodeQL로 정했다.
+
 **CodeQL 약관 해석 (v0 문서의 오류 정정)**
 
 약관 원문 ✅의 요지:
@@ -226,6 +242,13 @@ SCA 대상 프로젝트 선정 원칙(v0.3에서 확정): (1) OSI 승인 라이�
 | Grype | `grype/presenter/sarif/presenter.go` | 없음 | `primaryLocationLineHash` = sha256(유형, 이름, 버전, 경로) + `":1"`(라인 정보 없음) | 없음 | 없음 | 없음 | — |
 | Dependency-Check | `templates/sarifReport.vsl` | 없음 | `vulnerabilityHash` = MD5(취약점 이름) | 없음 | 없음 | 없음 | — (`level`은 항상 `"warning"`) |
 | pip-audit | **SARIF 출력 없음**. 형식은 columns, json, cyclonedx-json, cyclonedx-xml, markdown(README) | — | — | — | — | — | JSON을 내부 모델로 바로 변환 |
+
+**실제 출력으로 확인한 행 (v0.2 구현, 2026-11-30, BenchmarkJava 정제본)**
+
+| 도구 | `fingerprints` | `partialFingerprints` | `codeFlows` | `level` | 코드 조각 | CWE 표현 | 규칙 위치 |
+|---|---|---|---|---|---|---|---|
+| Semgrep CE 1.186.0 | **모든 결과에 `{"matchBasedId/v1": "requires login"}`**(로그인하지 않은 실행의 자리표시값. 정규화가 지운다) | 없음 | 없음 | 없음(규칙 기본값) | `region.snippet` 있음(1,964건 전부) | 규칙 `properties.tags`의 `"CWE-78: …"` | driver |
+| CodeQL 2.27.6 | 없음 | `primaryLocationLineHash` 모든 결과. **줄 내용만 해시하고 경로를 넣지 않는다**(dd-fp는 (도구, 규칙, URI)로 범위를 좁힌다) | path-problem 결과 2,934 / 3,449 | 없음(규칙 `defaultConfiguration`) | 없음 | 규칙 `properties.tags`의 `external/cwe/cwe-089` | driver(extensions는 규칙 0개) |
 
 여기서 나오는 설계 결론은 세 가지다.
 - **공개 층 SAST 도구(SpotBugs, Bandit)는 지문을 채우지 않는다.** 그래서 H1a(시점 간 매칭)는 본 프로젝트가 Appendix B 권고대로 계산한 지문과 SARIF SDK `match-results-forward`로 검증한다. 이 사실을 사전 등록 문서에 적는다.
@@ -593,6 +616,24 @@ ctx = { code_view: sanitized|perturbed|original (read-only), allowed_context: no
   - `fp-rule-prior`: p = (tp + a·m) / (n + a). (tool, rule_id)별 dev TP 수 tp와 결과 수 n, dev 전체 TP 비율 m, a = 2. dev에 없던 규칙은 m이다.
   - `fp-feat-lr`: 특징은 규칙, CWE, level, 정적 서명(소스, 싱크, 전파 태그), 정제본의 호출 이름 집합, 파일 줄 수 구간, 흐름 길이 구간이다. dev에서 2회 이상 나온 특징만 쓴다. L2(λ = 1) 로지스틱 회귀를 배치 경사하강 300회로 학습한다(순수 Python, 결정론적). 파일·프로젝트 단위의 정답 비율을 담는 특징은 없다.
   - `fp-multi-tool`과 LLM 방법은 v0.1에 없다. 존재하지 않는 방법 ID를 실험 파일에 쓰면 실행이 실패한다.
+- **(v0.2 구현) T1 기준선** (`dedup/core.py`, `atb t1 prepare|run`):
+  - `dd-none`, `dd-exact`, `dd-fp`, `dd-loc-cwe`를 구현했다(창 5줄). `dd-fp`는 SARIF `fingerprints` → `partialFingerprints` → 자체 지문 순서로 쓴다. 자체 지문은 (도구, 규칙, URI, 공백 정규화한 해당 줄 내용, 같은 키 안 순번)의 해시다. 도구 지문은 (도구, 규칙, URI)로 범위를 좁힌다.
+  - 정답은 섭동 기록에서만 만든다(§5.2). 시점 간은 7가지 섭동을 케이스마다 시드 해시로 고른다: 줄 삽입, 메서드 순서, 포맷, 무관 코드, 지역 변수 이름, 파일 삭제(absent), 다른 케이스 덧붙이기(new).
+  - 구성적 세트는 같은 범주의 케이스 둘을 한 파일에 둔다. 두 번째 케이스는 첫 클래스 뒤의 비공개 클래스가 된다.
+  - **한계**: 두 번째 케이스가 수십 줄 뒤에 붙으므로, §5.2a의 "같은 CWE를 가까운 라인에 두는 경우"는 아직 만들지 않았다. 그래서 이 세트에서 `dd-loc-cwe`는 과병합을 보이지 않는다(v0.3에 메서드 단위 끼워 넣기로 보완).
+  - `dd-sarif-sdk`, `dd-embed`, `dd-llm-pair`, SCA `dd-tool-alias`는 없다.
+  - T1은 정제하지 않은 원본 파일에서 돈다. T1 방법은 표시된 줄 말고는 코드를 읽지 않고, 비밀 솔트에 묶인 이름을 쓰지 않아야 결과가 설치 간에 같기 때문이다.
+- **(v0.2 구현) T2 기준선** (`scoring/rank.py`, `atb run`의 `ranking`):
+  - `rk-random`(모든 점수 동점 → 무작위 순서 기대값), `rk-level`(level, 다음 rank), `rk-fp-score[<방법>]`(T3 방법의 p_tp)을 구현했다.
+  - 관련도는 T3 정답의 TP = 1, FP = 0이다. 동점은 시드 고정 200회 섞기의 평균이다.
+  - KEV 기반 SCA 우선순위(§5.5)와 `rk-epss`, `rk-cvss`, `rk-lex`, `rk-llm`은 v0.5 범위로 남는다.
+- **(v0.2 구현) LLM** (`triagers/llm.py`, 방법 ID `fp-llm-0shot`, 프롬프트 `fp-llm-0shot/v1`):
+  - 공급자 인터페이스 아래에 두 공급자가 있다.
+    - `mock`: 요청 SHA-256로 기록된 응답을 재생한다. 없는 요청은 오류다.
+    - `anthropic`: Messages API. `ATB_ALLOW_PAID_API=1`, API 키, 호출·토큰·비용 상한 세 가지가 모두 있어야 시작하고, 호출 **전에** 예산을 검사한다.
+  - 응답은 `<data_dir>/cache/llm`에 내용 주소로 캐시한다. 파싱 실패는 keep, p_tp 없음으로 처리해 Brier·ECE·Constrained FPRR에서 뺀다. `uncertain`은 review다.
+  - 샘플의 mock fixture(351건)는 `scripts/make_llm_fixture.py`의 **고정 규칙이 만든 것이고 모델 출력이 아니다.** 실제 API 호출은 v0.2에서 한 번도 하지 않았다. 실제 모델 결과는 없다.
+  - 도구 정보 0 대조군은 LLM에 대해 돌리지 않는다(새 모델 호출이 필요하다). k=3 반복, 지연 계측, `fp-llm-ctx/cwe/vote`, 에이전트형은 v0.3에 한다.
 - **튜닝 예산 공정성**: 기준선과 LLM 방법에 같은 dev 세트를 쓰고, 각 방법의 튜닝 시도 횟수(프롬프트 판본 수, 하이퍼파라미터 탐색 수)를 기록해 함께 보고한다.
 
 ### 7.3 실험 매트릭스와 비용 추정
@@ -724,6 +765,11 @@ appsec-triage-bench/
 - `specs/`에 있는 것: `datasets/`, `standards/`, `sanitize/`, `groups/`, `cwe/benchmark-java.yaml`, `sarif/public-profile.yaml`. 그 밖에 `experiments/`, `examples/sample/`(합성 샘플), `scripts/make_sample_fixture.py`, `tests/`가 있다.
 - 아직 없음: `docker/`, `prereg/`, `scan/`, `osv/`, `triagers/llm/`, `probes/`, `docs/`, `CONTRIBUTING.md`, `CITATION.cff`, `specs/{tools,prompts,perturb,splits}/`, `specs/standards/VERSIONS`. 표준 버전은 `specs/standards/*.yaml`에 개별 명세로 둔다.
 - `specs/groups/`는 계획에 없던 것으로, 템플릿 그룹 서명 규칙을 담는다(§5.6).
+- **(v0.2 구현) 추가된 것**:
+  - 코드: `src/appsec_triage_bench/scan/{runner,tools}.py`(계획의 `scan/`), `dedup/{perturb,core,run}.py`(계획의 `gold/composite.py`·`perturb_gold.py`·`scoring/dedup.py`를 한 패키지로 묶음), `scoring/rank.py`, `triagers/llm.py`(계획의 `triagers/llm/`을 한 파일로), `annotate.py`.
+  - 규칙과 명세: `rules/semgrep/`(자체 규칙), `rules/codeql/`(쿼리 선택), `specs/tools/`(도구 명세, 의존성 잠금 파일).
+  - 기타: `docs/annotation-guide.md`, `examples/sample/{t1,llm}/`, `scripts/make_llm_fixture.py`.
+- 여전히 없는 것: `docker/`(공식 이미지를 digest로 쓰므로 자체 Dockerfile이 필요 없었다), `prereg/`, `osv/`, `probes/`, `CONTRIBUTING.md`, `CITATION.cff`.
 
 ## 9. 재현성
 
@@ -890,6 +936,20 @@ appsec-triage-bench/
 - 남은 일은 순서대로 넷이다. (1) 도구 Dockerfile과 `atb build`/`atb scan`. (2) 실제 SARIF로 필드 채움표 재확인, 정제 전후 일치 검사, 공개 프로파일이 실제 출력에서 충분한지 확인. (3) 그룹 키·근접 중복 임계값 확정(사람 표본 검토). (4) dev 실행 후 표본 크기 계산과 사전 등록.
 
 ### v0.2: T1 중복 제거와 데이터 확대 — 약 8주
+
+**v0.2 진행 상황 (2026-11-30, 패키지 0.2.0)**: 원래 v0.2 범위에 과제 요청(실도구, T2 기준선, LLM 인터페이스)을 더해 다시 정했다.
+
+| 항목 | 상태 | 비고 |
+|---|---|---|
+| 실도구 스캔 `atb scan` (Semgrep CE, CodeQL) | ✅ 실제 실행 | BenchmarkJava 정제본에서 Semgrep 1,964건(44초), CodeQL 3,449건(DB 약 3분 + 분석 약 30초). CodeQL은 로컬 층 |
+| 실도구 SARIF로 T3 파이프라인 | ✅ 실제 실행 | dev 단계(그룹 5-겹 CV). test 단계는 사전 등록이 없어 거부됨(의도대로) |
+| T1 `dd-none/exact/fp/loc-cwe`, 시점 간·구성적·도구 간 채점 | ✅ 실제 실행 | Semgrep 기준 시점 간 2,245건, CodeQL+Semgrep 도구 간·구성적 약 3,800건. 가까운 라인 구성적 세트, `dd-sarif-sdk`는 미구현 |
+| T2 `rk-random/level/fp-score`와 §6.3 지표 | ✅ 실제 실행 | SAST 관련도(TP/FP)만. KEV·EPSS는 v0.5 |
+| LLM 공급자 인터페이스, mock, opt-in 실제 호출 경로 | ✅ mock만 실행 | **실제 모델 결과 없음.** 실제 API 경로는 가짜 전송으로만 테스트했다 |
+| 사람 판정 도구(`atb annotate sample/agreement`, `docs/annotation-guide.md`) | ✅ 도구만 | **사람 레이블 0건(미완)** |
+| 그룹 키 확정·사전 등록 | ⬜ | 사람 표본 검토가 필요하다 |
+| BenchmarkPython(+Bandit), Juliet | ⬜ | 다음 버전 |
+| SpotBugs+FSB, 정제 전후 스캔 일치 검사 | ⬜ | 바이트코드 빌드가 필요하다. 정제 전후 비교는 Semgrep으로 가능하지만 아직 하지 않았다 |
 - 구성적 섭동(§5.2b 표), 시점 간 정답, `dd-exact`/`dd-fp`/`dd-sarif-sdk`, Tracking Accuracy, Fingerprint Stability.
 - 합성 다중 취약 세트(§5.2a)와 검사.
 - BenchmarkPython(+Bandit), Juliet CWE 부분집합(빌드 불필요 도구 우선). Juliet 단서 형식 확인과 정제.
@@ -999,6 +1059,11 @@ appsec-triage-bench/
 | (v0.1 구현) CWE 4.21 XML | `cwec_v4.21.xml.zip` SHA-256 `5225e2b4…718862`, 압축 해제 XML `3bd5b7f8…6bdeb`, `Version="4.21" Date="2026-10-28"`, 스키마 `cwe_schema_v7.4.xsd` | ✅ (v0.1) |
 | (v0.1 구현) Python 의존성 라이선스 | uv.lock 15개 패키지의 설치 메타데이터(`License-Expression`/분류자, colorama는 PyPI JSON): 런타임은 전부 MIT, typing-extensions만 PSF-2.0. 목록은 `NOTICE` | ✅ (v0.1) |
 | (v0.1 구현) GitHub Actions 고정 | `actions/checkout` v7.0.1 = `3d3c42e5…`, `astral-sh/setup-uv` v10.4.0 = `1db35dd8…`(GitHub API 태그 참조) | ✅ (v0.1) |
+| (v0.2 구현) Semgrep CE 이미지 | `semgrep/semgrep:1.186.0@sha256:6e1b0434…c8f1`(Docker Hub 태그 API, 2026-11-30). 엔진 LICENSE LGPL-2.1(원문 첫 줄) | ✅ (v0.2) |
+| (v0.2 구현) CodeQL 번들 2.27.6 | linux-arm64 SHA-256 `b582b902…f80a581`(내려받은 파일 = 릴리스 `.checksum.txt`). linux64 `89824352…63745d`는 체크섬 파일만 확인, 실행 안 함 ⚠️. 번들 `LICENSE.md` 원문(GitHub CodeQL Terms and Conditions)을 2026-11-30에 읽음 | ✅ (v0.2) |
+| (v0.2 구현) Maven·Debian 이미지 | `maven:3.9-eclipse-temurin-17@sha256:1a352420…8584`(Maven 3.9.16, Temurin 17.0.20.1), `debian:bookworm-slim@sha256:e67eeead…ce0e`(초기 시험에만 사용) | ✅ (v0.2) |
+| (v0.2 구현) Semgrep 자리표시 지문 | 로그인 없이 실행한 Semgrep CE 1.186.0의 SARIF 결과 1,964건 모두 `fingerprints = {"matchBasedId/v1": "requires login"}` | ✅ (v0.2) |
+| (v0.2 구현) CodeQL `primaryLocationLineHash` | 같은 줄 내용이면 다른 파일에서도 같은 값이 나와, 경로 없이 비교하면 106개 클러스터가 TP를 가렸다(BenchmarkJava 구성적 세트) | ✅ (v0.2) |
 | 효과 크기·검정력 기반 표본 수 | 쌍체 차이의 분산이 필요하다. 이 값은 dev 데이터로 실제 실행해야 나오므로 웹 출처로는 확인할 수 없다 | ⚠️ → v0.1 사전 등록 전(dev 실행 후) |
 | Benchmark 정답 CSV 유래 레이블 배포, GPL 코드 위치 정보 배포 | 법적 해석 필요. 라이선스 원문은 확인했지만 "파생 레이블·위치 정보가 저작물의 일부인가"는 웹 사실 확인으로 정할 수 없다 | ⚖️ → 정답 파일 공개 결정 전(v0.2, §15-6) |
 | CodeQL을 로컬 사본·Juliet에 자동 실행하는 것이 학술 연구 조항에 드는지, CodeQL 결과 공개 | 법적 해석 필요. 약관 원문은 확인했지만 "학술 연구"의 범위는 약관에 정의가 없다 | ⚖️ → 공개 층 편입 재검토 전(v0.6, §15-2) |
