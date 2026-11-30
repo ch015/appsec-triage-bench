@@ -30,7 +30,7 @@ Third-party data downloaded at run time (NOT included, NOT redistributed)
 
 - OWASP BenchmarkJava's Maven dependencies (servlet API, Spring, ESAPI, ...), each under
   its own licence. Downloaded by `atb deps resolve` from Maven Central into data/tools/
-  and checked against specs/tools/benchmark-java-m2.lock.json. Used only so CodeQL can
+  and checked against specs/tools/benchmark-java-m2.lock.sha256. Used only so CodeQL can
   resolve types.
 
 Analysis tools (run locally, NOT included, NOT redistributed)

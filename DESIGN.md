@@ -208,7 +208,7 @@ SCA 대상 프로젝트 선정 원칙(v0.3에서 확정): (1) OSI 승인 라이�
   - Semgrep CE taint 분석은 함수 안에서만 흐름을 따라간다.
   - BenchmarkJava 정제본 2,740개 파일 스캔은 약 44초다.
 - **CodeQL CLI 2.27.6**은 **로컬 층**이다. 번들(linux-arm64, SHA-256 `b582b902…`, 릴리스 체크섬 파일과 일치)은 `atb tools fetch`가 받는다. 결과는 공개하지 않고, `export_public`도 로컬 층 SARIF에 대해서는 건너뛴다.
-  - buildless Java 추출은 Maven에 클래스패스를 물어본다. 그래서 Maven 이미지(digest 고정)에서, `atb deps resolve`가 받고 잠금 파일(`specs/tools/benchmark-java-m2.lock.json`, jar·pom 733개의 SHA-256)과 대조한 의존성 사본을 로컬 저장소로 쓴다.
+  - buildless Java 추출은 Maven에 클래스패스를 물어본다. 그래서 Maven 이미지(digest 고정)에서, `atb deps resolve`가 받고 잠금 파일(`specs/tools/benchmark-java-m2.lock.sha256`, jar·pom 733개의 SHA-256)과 대조한 의존성 사본을 로컬 저장소로 쓴다.
   - Maven이 없으면 javac 오류가 143,915줄이고 taint 결과가 0건이었다. Maven을 쓰면 오류가 104줄이고 taint 결과가 나온다.
   - 전체 `java-security-extended`(124개 쿼리)는 전체 의존성과 함께 약 1시간이 걸려 30분 상한을 넘었다. 그래서 Benchmark 범주 CWE에 해당하는 표준 쿼리 13개만 고른 `rules/codeql/java-benchmark-cwes.qls`를 쓴다. 다른 CWE의 결과는 정답에서 어차피 `incidental`이다.
   - 소요 시간: DB 생성 약 2.5~3분, 분석 약 30초.
@@ -1064,6 +1064,7 @@ appsec-triage-bench/
 | (v0.2 구현) Maven·Debian 이미지 | `maven:3.9-eclipse-temurin-17@sha256:1a352420…8584`(Maven 3.9.16, Temurin 17.0.20.1), `debian:bookworm-slim@sha256:e67eeead…ce0e`(초기 시험에만 사용) | ✅ (v0.2) |
 | (v0.2 구현) Semgrep 자리표시 지문 | 로그인 없이 실행한 Semgrep CE 1.186.0의 SARIF 결과 1,964건 모두 `fingerprints = {"matchBasedId/v1": "requires login"}` | ✅ (v0.2) |
 | (v0.2 구현) CodeQL `primaryLocationLineHash` | 같은 줄 내용이면 다른 파일에서도 같은 값이 나와, 경로 없이 비교하면 106개 클러스터가 TP를 가렸다(BenchmarkJava 구성적 세트) | ✅ (v0.2) |
+| (v0.2 구현) gitleaks 오탐 | 커밋 `f2bd3d3`의 JSON 잠금 파일(산출물 경로 → SHA-256)에서 gitleaks 8.30.1 `generic-api-key`가 89건을 냈다(이름에 "api"가 든 산출물). 89건 모두 64자리 16진수 체크섬임을 확인하고, 그 지문만 `.gitleaksignore`에 적었다. 잠금 파일은 `sha256sum` 형식으로 바꿨다(이 형식은 탐지되지 않고, 심어 둔 토큰은 여전히 탐지됨). 경로 기반 allowlist는 실제 토큰까지 숨겨서 쓰지 않았다 | ✅ (v0.2) |
 | 효과 크기·검정력 기반 표본 수 | 쌍체 차이의 분산이 필요하다. 이 값은 dev 데이터로 실제 실행해야 나오므로 웹 출처로는 확인할 수 없다 | ⚠️ → v0.1 사전 등록 전(dev 실행 후) |
 | Benchmark 정답 CSV 유래 레이블 배포, GPL 코드 위치 정보 배포 | 법적 해석 필요. 라이선스 원문은 확인했지만 "파생 레이블·위치 정보가 저작물의 일부인가"는 웹 사실 확인으로 정할 수 없다 | ⚖️ → 정답 파일 공개 결정 전(v0.2, §15-6) |
 | CodeQL을 로컬 사본·Juliet에 자동 실행하는 것이 학술 연구 조항에 드는지, CodeQL 결과 공개 | 법적 해석 필요. 약관 원문은 확인했지만 "학술 연구"의 범위는 약관에 정의가 없다 | ⚖️ → 공개 층 편입 재검토 전(v0.6, §15-2) |

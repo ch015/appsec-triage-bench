@@ -67,6 +67,25 @@ def lock_of(m2: Path) -> dict[str, str]:
             for p in sorted(m2.rglob("*")) if p.suffix in (".jar", ".pom") and p.is_file()}
 
 
+def write_lock_file(path: Path, lock: dict[str, str]) -> None:
+    """``sha256sum`` format: "<sha256>  <relative path>" per line, sorted by path.
+
+    (A JSON map of artefact name → hash made secret scanners read names such as
+    "...-api-..." followed by a 64-hex value as API keys.)"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(f"{h}  {rel}\n" for rel, h in sorted(lock.items())),
+                    encoding="utf-8")
+
+
+def read_lock_file(path: Path) -> dict[str, str]:
+    out = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            h, rel = line.split("  ", 1)
+            out[rel] = h
+    return out
+
+
 def resolve_deps(ds, spec_path: str, data_dir: str, *, write_lock: bool = False
                  ) -> dict[str, Any]:
     """Download the dataset's declared Maven dependencies (network: Maven Central only)
@@ -81,13 +100,11 @@ def resolve_deps(ds, spec_path: str, data_dir: str, *, write_lock: bool = False
     lock = lock_of(m2)
     lock_path = Path(spec["lock"])
     if write_lock:
-        write_json(lock_path, lock)
+        write_lock_file(lock_path, lock)
     elif not lock_path.is_file():
         raise ScanError(f"no lock file {lock_path}; run with --write-lock once and commit it")
     else:
-        from ..util import read_json
-
-        expected = read_json(lock_path)
+        expected = read_lock_file(lock_path)
         missing = sorted(set(expected) - set(lock))
         changed = sorted(k for k in expected if k in lock and lock[k] != expected[k])
         if missing or changed:
