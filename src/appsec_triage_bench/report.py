@@ -64,10 +64,25 @@ def render_markdown(r: dict[str, Any]) -> str:
         "|---|---|---|---|",
     ]
     for mid, v in leak["null_tool"].items():
-        lines.append(f"| null tool + {mid} | {_f(v['J'])} | {_f(v['FPRR'])} | {_f(v['TPLR'])} |")
+        note = f" ({v['note']})" if v.get("note") else ""
+        lines.append(f"| null tool + {mid}{note} | {_f(v['J'])} | {_f(v['FPRR'])} | "
+                     f"{_f(v['TPLR'])} |")
     lines.append(f"| nearest-neighbour label transfer (per test case) | {_f(nn['J'])} | "
                  f"{_f(nn['FPRR'])} | {_f(nn['TPLR'])} |")
     lines += ["", "A method's J above is only informative by how far it exceeds its floor.", ""]
+    rk = r.get("ranking")
+    if rk:
+        lines += ["## T2 prioritisation (same findings; relevance: TP = 1, FP = 0)", "",
+                  "| method | nDCG@10 | nDCG@50 | nDCG@10% | AP | Recall@10% | Effort@Recall80 |",
+                  "|---|---|---|---|---|---|---|"]
+        for mid, v in rk.items():
+            if not isinstance(v, dict):
+                continue
+            lines.append(f"| {mid} | {_f(v.get('nDCG@10'))} | {_f(v.get('nDCG@50'))} | "
+                         f"{_f(v.get('nDCG@10%'))} | {_f(v.get('AP'))} | "
+                         f"{_f(v.get('Recall@10%'))} | {_f(v.get('Effort@Recall80'))} |")
+        lines += ["", "rk-random and tied scores: mean over seeded random orders of tied items.",
+                  ""]
     rows = [(mid, c) for mid, e in r["methods"].items() for c in (e["constrained_fprr"] or [])]
     if rows:
         lines += ["## Constrained FPRR (threshold chosen on training data)", "",
@@ -106,6 +121,9 @@ def render_markdown(r: dict[str, Any]) -> str:
     if sp.get("max_tp_rate_gap") is not None:
         lines.append(f"- largest per-category dev/test TP-rate gap: {_f(sp['max_tp_rate_gap'])}")
     for path, info in r["public_export"].items():
+        if "skipped" in info:
+            lines.append(f"- public SARIF profile for `{path}`: {info['skipped']}")
+            continue
         lines.append(f"- public SARIF profile for `{path}`: residue {info['residue']['hits']} "
                      f"{info['residue']['ngram']}-grams over {info['residue']['source_files']} "
                      "source files")

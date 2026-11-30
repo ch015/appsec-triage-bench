@@ -1,0 +1,50 @@
+# v0.2 T3 + T2 on OWASP BenchmarkJava with a real tool: CodeQL 2.27.6 java-security-extended (LOCAL tier: results are not published).
+# Produce the SARIF first (README "v0.2 실제 도구 실행"), then:
+#   uv run atb run experiments/v0.2-codeql-fp.yaml              # dev phase (group CV in dev)
+# The test phase stays refused until prereg/hypotheses-v0.1.md is written and pinned.
+id: v0.2-codeql-fp
+dataset: specs/datasets/owasp-benchmark-java.yaml
+sanitize: specs/sanitize/benchmark-java.yaml
+groups: specs/groups/benchmark-java.yaml
+cwe_map: specs/cwe/benchmark-java.yaml
+sarif:
+- path: scans/codeql/benchmark-java.sarif
+  tier: local
+sarif_schema: data/sarif-2.1.0-schema/sarif-schema-2.1.0.json
+split:
+  seed: 20261129
+  dev_fraction: 0.5
+  near_dup_threshold: 0.9
+  stratify_by_label: true
+dev_cv:
+  folds: 5
+methods:
+- id: fp-keep-all
+- id: fp-tool-level
+- id: fp-rule-prior
+  params:
+    prior_strength: 2.0
+- id: fp-feat-lr
+  params:
+    l2: 1.0
+    iterations: 300
+    learning_rate: 0.5
+    min_feature_count: 2
+comparisons:
+- - fp-rule-prior
+  - fp-keep-all
+- - fp-feat-lr
+  - fp-rule-prior
+- - fp-tool-level
+  - fp-keep-all
+statistics:
+  bootstrap_iterations: 10000
+  permutation_iterations: 10000
+  seed: 7
+  metric_for_tests: J
+constrained_tau:
+- 0.01
+- 0.05
+min_per_category: 20
+export_public: false   # local tier: never exported (DESIGN §4.5-5)
+public_profile: specs/sarif/public-profile.yaml

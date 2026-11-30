@@ -41,6 +41,7 @@ from .report import render_markdown
 from .sanitize.java import SanitizeSpec, load_or_create_salt, mask_ids, sanitize_cases
 from .scoring import fp as fpm
 from .scoring import stats
+from .scoring.rank import level_score, rank_metrics
 from .split.groups import GroupSpec, nn_label_transfer, shingles, split_cases, view_signature
 from .triagers.rule import CodeView, Example, make
 from .util import (
@@ -109,6 +110,21 @@ def load_sanitize_spec(path: str, ds: Dataset, salt: str) -> SanitizeSpec:
                              test_name_prefix=layout["test_name_prefix"],
                              categories=sorted({c.category for c in ds.cases.values()}),
                              salt=salt)
+
+
+def sanitize_into_cache(ds: Dataset, sanitize_spec_path: str, data_dir: str, salt: str):
+    """Sanitise the dataset into ``<data_dir>/cache/sanitized/<dataset>/<key>/``.
+
+    The key covers the spec, the salt (by hash) and the verified dataset, so ``atb scan``
+    and ``atb run`` with the same data directory see the same opaque file names.
+    Returns (spec, result, cache directory)."""
+    san_spec = load_sanitize_spec(sanitize_spec_path, ds, salt)
+    cache = (Path(data_dir) / "cache" / "sanitized" / ds.spec["name"] /
+             sha256_text(san_spec.sha256 + sha256_text(salt) + repr(ds.verified))[:16])
+    if cache.exists():
+        shutil.rmtree(cache)
+    san = sanitize_cases(ds.case_files, cache, san_spec)
+    return san_spec, san, cache
 
 
 def code_sha256() -> str:
@@ -192,8 +208,11 @@ def _evaluate(m_cfg: dict[str, Any], plan: list[tuple[list[Example], list[Exampl
         lab = [(("TP" if e.y else "FP"), d["decision"]) for e, d in zip(evaluate, dec, strict=True)]
         fold_j.append(fpm.metrics(fpm.counts(lab))["J"])
         if method.outputs_probability:
-            fold_rows.append(([(method.p_tp(e), e.y) for e in train],
-                              [(d["p_tp"], e.y) for e, d in zip(evaluate, dec, strict=True)]))
+            # Findings without p_tp (e.g. an unparseable LLM answer) are left out (§6.1).
+            train_rows = [(p, e.y) for e in train if (p := method.p_tp(e)) is not None]
+            held_rows = [(d["p_tp"], e.y) for e, d in zip(evaluate, dec, strict=True)
+                         if d["p_tp"] is not None]
+            fold_rows.append((train_rows, held_rows))
     examples = [e for _, ev in plan for e in ev]
     y_of = {e.finding.finding_id: e.y for e in examples}
     pairs = [("TP" if y_of[d["finding_id"]] else "FP", d["decision"]) for d in decisions]
@@ -223,7 +242,8 @@ def _evaluate(m_cfg: dict[str, Any], plan: list[tuple[list[Example], list[Exampl
         "fold_J": fold_j if len(plan) > 1 else None,
     }
     if entry["outputs_probability"]:
-        rows = [(d["p_tp"], y_of[d["finding_id"]]) for d in decisions]
+        rows = [(d["p_tp"], y_of[d["finding_id"]]) for d in decisions if d["p_tp"] is not None]
+        entry["p_tp_missing"] = sum(1 for d in decisions if d["p_tp"] is None)
         entry["brier"] = fpm.brier(rows)
         entry["ece"] = fpm.ece(rows)
         entry["constrained_fprr"] = [fpm.constrained_fprr_folds(fold_rows, t) for t in taus]
@@ -288,12 +308,7 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
     write_jsonl(out / "findings.jsonl", (f.to_dict() for f in findings))
 
     # 2. sanitise into the local cache (never into results/), mask IDs for everything downstream
-    san_spec = load_sanitize_spec(exp["sanitize"], ds, salt)
-    cache = (Path(data_dir) / "cache" / "sanitized" / ds.spec["name"] /
-             sha256_text(san_spec.sha256 + sha256_text(salt) + repr(ds.verified))[:16])
-    if cache.exists():
-        shutil.rmtree(cache)
-    san = sanitize_cases(ds.case_files, cache, san_spec)
+    san_spec, san, cache = sanitize_into_cache(ds, exp["sanitize"], data_dir, salt)
     masked_src = {n: mask_ids((cache / rel).read_text(encoding="utf-8"), san_spec)
                   for n, rel in san.files.items()}
 
@@ -381,9 +396,25 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
     (out / "decisions").mkdir()
     suffix = "test" if phase == "test" else "dev-cv"
     clusters: list[str] = []
+    eval_examples = [e for _, ev in plan for e in ev]
+    rels = [e.y for e in eval_examples]
+    rank_seed = seed
+    ranking: dict[str, Any] = {
+        "relevance": "TP = 1, FP = 0 (T3 gold)",
+        "rk-random": rank_metrics([0.0] * len(rels), rels, seed=rank_seed),
+        "rk-level": rank_metrics([level_score(e.finding.level, e.finding.rank)
+                                  for e in eval_examples], rels, seed=rank_seed),
+    }
     for m_cfg in exp["methods"]:
+        if m_cfg["id"] == "fp-llm-0shot" and m_cfg.get("params", {}).get("provider") != "mock":
+            m_cfg = {**m_cfg, "params": {**m_cfg.get("params", {}),
+                                         "cache_dir": str(Path(data_dir) / "cache" / "llm")}}
         entry, decisions, cl = _evaluate(m_cfg, plan, cluster_of, taus, min_cat, b_iter, seed,
                                          category_of)
+        if entry["outputs_probability"]:
+            ranking[f"rk-fp-score[{m_cfg['id']}]"] = rank_metrics(
+                [d["p_tp"] if d["p_tp"] is not None else -1.0 for d in decisions], rels,
+                seed=rank_seed)
         entry["eval"] = "test" if phase == "test" else "dev-cv"
         if phase == "dev":
             full = make(m_cfg["id"], m_cfg.get("params"))
@@ -393,9 +424,15 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
         per_cluster[m_cfg["id"]] = cl["per_cluster"]
         clusters = cl["clusters"]
         write_jsonl(out / "decisions" / f"{m_cfg['id']}.{suffix}.jsonl", decisions)
-        n_entry, _, _ = _evaluate(m_cfg, null_plan, cluster_of, [], min_cat, 0, seed,
-                                  category_of)
-        leak_null[m_cfg["id"]] = {k2: n_entry["metrics"][k2] for k2 in ("J", "FPRR", "TPLR")}
+        if m_cfg["id"] == "fp-llm-0shot":
+            # The null-tool view changes the prompt, which would need new model calls.
+            leak_null[m_cfg["id"]] = {"J": None, "FPRR": None, "TPLR": None,
+                                      "note": "not run: would need new model calls"}
+        else:
+            n_entry, _, _ = _evaluate(m_cfg, null_plan, cluster_of, [], min_cat, 0, seed,
+                                      category_of)
+            leak_null[m_cfg["id"]] = {k2: n_entry["metrics"][k2]
+                                      for k2 in ("J", "FPRR", "TPLR")}
 
     sh = {n: shingles(src) for n, src in masked_src.items()}
     if phase == "test":
@@ -430,6 +467,10 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
         profile = load_profile(exp.get("public_profile"))
         originals = [p.read_text(encoding="utf-8") for p in sorted(ds.root.rglob("*.java"))]
         for s in exp["sarif"]:
+            if s.get("tier", "public") == "local":
+                # Local-tier tool output (e.g. CodeQL) is never published (DESIGN §4.5-5).
+                public[display_path(s["path"])] = {"skipped": "local tier: not published"}
+                continue
             pub = to_public(read_json(s["path"]), profile)
             target = out / "public" / (Path(s["path"]).stem + ".public.sarif")
             write_json(target, pub)
@@ -466,6 +507,7 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
                     "seed": seed},
         "methods": results_methods,
         "leakage": leakage,
+        "ranking": ranking,
         "comparisons": comparisons,
         "public_export": public,
     }
