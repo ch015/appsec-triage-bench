@@ -1,4 +1,4 @@
-# v0.2 T3 + T2 on OWASP BenchmarkJava with a real tool: CodeQL 2.27.6 java-security-extended (LOCAL tier: results are not published).
+# v0.2 T3 + T2 on OWASP BenchmarkJava with a real tool: CodeQL 2.27.6 with rules/codeql/java-benchmark-cwes.qls, 13 standard queries for the Benchmark CWEs (LOCAL tier: results are not published).
 # Produce the SARIF first (README "v0.2 실제 도구 실행"), then:
 #   uv run atb run experiments/v0.2-codeql-fp.yaml              # dev phase (group CV in dev)
 # The test phase stays refused until prereg/hypotheses-v0.1.md is written and pinned.

@@ -87,7 +87,7 @@ SAST(정적 분석)와 SCA(의존성 취약점 분석) 도구가 낸 결과(SARI
 - LLM 파인튜닝. 외부 기여자가 파인튜닝한 모델을 제출하는 것은 허용한다.
 - **비공개 코드, 기업 코드, 실제 운영 시스템의 스캔 결과, 실제 사고 데이터.** 공개 OSS와 합성 테스트 코드만 쓴다(§11).
 - 동적 실행이 필요한 검증(익스플로잇 작성, PoC 실행). 정답은 정적 자료(데이터셋 레이블, 공개 권고, 수정 커밋, 사람 레이블)에서만 만든다.
-- **분석 도구나 도구가 든 컨테이너 이미지의 배포.** Dockerfile만 배포하고, 이미지는 사용자가 직접 빌드한다(§4.5).
+- **분석 도구나 도구가 든 컨테이너 이미지의 배포.** Dockerfile만 배포하고, 이미지는 사용자가 직접 빌드한다(§4.5). (v0.2 구현: 자체 Dockerfile 대신 도구 배포처의 **공식 이미지를 digest로 고정해 각 사용자가 pull**한다. 이 저장소는 어떤 이미지도 만들거나 배포하지 않는다.)
 
 ### 3.3 클린룸 원칙
 
@@ -286,7 +286,11 @@ SCA  FP        : OSV ranges/versions 재평가 + DB 시점 정렬       (오라�
    - **(v0.1 구현, I-04)** 지우는 필드 목록은 명세의 `*_fields_removed`에 있고 테스트가 필수 항목을 고정한다. 위 목록에 더해 `toolExecutionNotifications`/`toolConfigurationNotifications`, `threadFlowLocation.state`, `result.properties`/`run.properties`, `webRequest`/`webResponse`, `graphs`, `versionControlProvenance` 등을 지운다. 절대 URI(`file:` 등 스킴, `/`나 드라이브 문자로 시작)는 `originalUriBaseIds` 기준 상대 경로로 바꾸고, 기준이 없으면 export를 실패시킨다. 마지막에 출력 전체에서 절대 경로 모양의 문자열을 찾아 있으면 실패시킨다. 잔존 검사의 원본은 테스트 케이스만이 아니라 **데이터셋의 모든 `.java` 파일**(helpers 포함)이다. 실제 SpotBugs/FSB 출력에 이 필드들이 있는지는 아직 확인하지 못했다 ⚠️.
    - 원본 SARIF는 로컬 전용이다.
 5. **로컬 층 도구**(CodeQL, Opengrep 규칙): 결과, SARIF, 점수를 공개하지 않는다. 어댑터와 실행 절차만 배포한다. Semgrep 레지스트리 규칙은 v0.x에서 쓰지 않는다.
-6. **LGPL/GPL 도구**(SpotBugs, FindSecBugs, Cppcheck, Flawfinder, Semgrep/Opengrep 엔진): 수정 없이 별도 프로세스로 실행하고, 링크하지 않는다. **도구가 든 컨테이너 이미지를 배포하지 않는다.** Dockerfile만 배포한다. 배포 정책을 바꾸게 되면 LGPL/GPL 고지와 소스 제공 의무를 따르는 절차를 먼저 만든다.
+   - **(v0.2 구현, V-02) 실행 단위 전파**:
+     - 입력 SARIF 중 하나라도 로컬 층이면(실험 파일의 `tier: local` 또는 그 SARIF의 `.scan.json`) **실행 전체가 로컬 층**이다. T3 `atb run`과 T1 `atb t1 run` 모두 같다.
+     - 결과 폴더의 `publishable.json`은 `manifest.json`만 공개 가능으로 두고, 나머지는 이유와 함께 `local_only`로 적는다. 보고서 첫머리에는 LOCAL TIER 경고가 붙는다.
+     - "결과"의 범위: 지표, 점수, 판정, SARIF는 공개하지 않는다. 결과 건수, 규칙별 건수, 소요 시간, 오류 줄 수 같은 재현용 운영 정보는 DESIGN·README에 적는다(예: CodeQL 3,449건, path-problem 2,934건, javac 오류 104줄). 지문 충돌 106 클러스터 같은 **방법 동작의 관찰**은 도구 SARIF의 형식 특성(§4.3 표)으로 적는다.
+6. **LGPL/GPL 도구**(SpotBugs, FindSecBugs, Cppcheck, Flawfinder, Semgrep/Opengrep 엔진): 수정 없이 별도 프로세스로 실행하고, 링크하지 않는다. **도구가 든 컨테이너 이미지를 배포하지 않는다.** Dockerfile만 배포한다. 배포 정책을 바꾸게 되면 LGPL/GPL 고지와 소스 제공 의무를 따르는 절차를 먼저 만든다. (v0.2 구현: Semgrep CE는 공식 이미지를 digest로 pull해 수정 없이 실행한다. 이미지는 배포하지 않는다.)
 7. **자체 작성 규칙(선택)**: Opengrep용 자체 규칙(MIT)을 쓰게 되면 공개 CWE 설명과 공개 문서만 보고 작성한다. 작성 시점 해시를 기록하고, 결과는 "자체 규칙" 층으로 분리 보고한다. 작성자가 이미 Benchmark를 알고 있다는 편향을 한계로 명시한다(§12).
 8. **LLM 출력**: 대표 제공자 3곳의 약관에서 출력 소유 조항을 원문으로 확인했다 ✅(2026-11-29).
    - Anthropic Commercial Terms(2025-06-17 시행) §B: "Customer ... owns its Outputs".
@@ -616,11 +620,34 @@ ctx = { code_view: sanitized|perturbed|original (read-only), allowed_context: no
   - `fp-rule-prior`: p = (tp + a·m) / (n + a). (tool, rule_id)별 dev TP 수 tp와 결과 수 n, dev 전체 TP 비율 m, a = 2. dev에 없던 규칙은 m이다.
   - `fp-feat-lr`: 특징은 규칙, CWE, level, 정적 서명(소스, 싱크, 전파 태그), 정제본의 호출 이름 집합, 파일 줄 수 구간, 흐름 길이 구간이다. dev에서 2회 이상 나온 특징만 쓴다. L2(λ = 1) 로지스틱 회귀를 배치 경사하강 300회로 학습한다(순수 Python, 결정론적). 파일·프로젝트 단위의 정답 비율을 담는 특징은 없다.
   - `fp-multi-tool`과 LLM 방법은 v0.1에 없다. 존재하지 않는 방법 ID를 실험 파일에 쓰면 실행이 실패한다.
+- **(v0.2 구현, V-01) 스캔과 정제본의 대응**:
+  - `atb scan`(정제본 모드)은 `.scan.json`에 솔트 해시, 정제 명세 해시, 캐시 키, 스캔 트리 해시를 남긴다.
+  - `atb run`은 현재 데이터 폴더의 솔트나 명세가 다르면 실패한다.
+  - 기록이 없는 SARIF라도 결과의 절반 미만(`min_mapped_fraction`, 기본 0.5)만 테스트 케이스에 대응되면 실패한다. 예전에는 모든 결과가 out-of-scope가 되어 N/A뿐인 결과가 종료 코드 0으로 나왔다.
+  - run_id에 결과 → 테스트 케이스·레이블 대응의 해시를 넣는다. 결과 폴더는 이 검사가 통과한 뒤에만 만든다.
+- **(v0.2 구현, V-03) LLM 예산**:
+  - 한 실행에서 방법마다 `LLMSession` 하나(공급자, 예산, 사용량)를 모든 fold가 공유한다.
+  - 상한은 **데이터 폴더 단위 누적**이다. 실제 호출마다 `<data_dir>/cache/llm/ledger.jsonl`에 호출·토큰·USD를 적고, 실행을 시작할 때 합산한다.
+  - 실행의 합계는 `results.json`의 `llm_usage`에 남는다.
+  - `provider: anthropic`은 `model`과 `prices`가 없으면 시작하지 않는다. 설정은 환경 변수로만 읽는다(`.env` 파일은 읽지 않음).
+- **(v0.2 구현, m-04)** 30분 상한은 스캔 1회 단위다. CodeQL은 DB 생성이 남긴 시간만 분석에 준다.
 - **(v0.2 구현) T1 기준선** (`dedup/core.py`, `atb t1 prepare|run`):
   - `dd-none`, `dd-exact`, `dd-fp`, `dd-loc-cwe`를 구현했다(창 5줄). `dd-fp`는 SARIF `fingerprints` → `partialFingerprints` → 자체 지문 순서로 쓴다. 자체 지문은 (도구, 규칙, URI, 공백 정규화한 해당 줄 내용, 같은 키 안 순번)의 해시다. 도구 지문은 (도구, 규칙, URI)로 범위를 좁힌다.
   - 정답은 섭동 기록에서만 만든다(§5.2). 시점 간은 7가지 섭동을 케이스마다 시드 해시로 고른다: 줄 삽입, 메서드 순서, 포맷, 무관 코드, 지역 변수 이름, 파일 삭제(absent), 다른 케이스 덧붙이기(new).
   - 구성적 세트는 같은 범주의 케이스 둘을 한 파일에 둔다. 두 번째 케이스는 첫 클래스 뒤의 비공개 클래스가 된다.
   - **한계**: 두 번째 케이스가 수십 줄 뒤에 붙으므로, §5.2a의 "같은 CWE를 가까운 라인에 두는 경우"는 아직 만들지 않았다. 그래서 이 세트에서 `dd-loc-cwe`는 과병합을 보이지 않는다(v0.3에 메서드 단위 끼워 넣기로 보완).
+  - **(v0.2 구현, m-08) 구성적 세트와 설계의 차이**:
+    - (1) 별도 메서드가 아니라 뒤에 붙인 비공개 클래스다.
+    - (2) 같은 범주 쌍만 있다.
+    - (3) 합성 후 컴파일·원래 정답 유지 검사가 없다.
+    - 그 결과 BenchmarkJava에서 구성적 세트의 표가 순환적 위생 검사의 표와 **모든 지표에서 같다**. "기준선과 독립인 정답"이 아직 아무것도 판별하지 못한다는 뜻이다.
+    - v0.3에서 메서드 단위 끼워 넣기(가까운 라인), 다른 CWE 쌍, 합성 전후 같은 도구·같은 메서드 결과 유지 검사를 넣는다. 그 전까지 README의 구성적 세트 수치에 이 사실을 적는다.
+  - **(v0.2 구현, m-06, m-07) 시점 간 채점 정의**:
+    - **짝 일치(`pair_accuracy`, = `tracking_accuracy`)**: 결과마다 한 번씩 센다(기준·개정 합집합). 개정 결과는 예측 짝이 정답 짝과 같거나 둘 다 "new"면 맞다. 기준 결과는 정답 짝에 연결되었거나 둘 다 "absent"면 맞다.
+    - **상태 일치(`state_accuracy`)**: §6.2의 원래 정의다. 짝과 무관하게 상태 {matched, new, absent}만 비교한다.
+    - 둘 다 보고하고, 섭동 종류별로도 나눠 보고한다.
+    - Fingerprint Stability `overall`은 지문이 유지되어야 하는 섭동(줄 삽입, 메서드 순서, 포맷, 무관 코드, 다른 케이스 덧붙이기)만 쓴다. 지역 변수 이름 변경은 "도구 구현에 따라 다름"이므로 `supplementary`로 따로 낸다. 섭동을 적용하지 못한 케이스(`none`)는 빼고 건수를 보고한다.
+    - 샘플 케이스에는 두 번째 메서드(`doGet`)를 넣어 메서드 순서 섭동이 모든 케이스에 적용되게 했다.
   - `dd-sarif-sdk`, `dd-embed`, `dd-llm-pair`, SCA `dd-tool-alias`는 없다.
   - T1은 정제하지 않은 원본 파일에서 돈다. T1 방법은 표시된 줄 말고는 코드를 읽지 않고, 비밀 솔트에 묶인 이름을 쓰지 않아야 결과가 설치 간에 같기 때문이다.
 - **(v0.2 구현) T2 기준선** (`scoring/rank.py`, `atb run`의 `ranking`):
@@ -943,7 +970,7 @@ appsec-triage-bench/
 |---|---|---|
 | 실도구 스캔 `atb scan` (Semgrep CE, CodeQL) | ✅ 실제 실행 | BenchmarkJava 정제본에서 Semgrep 1,964건(44초), CodeQL 3,449건(DB 약 3분 + 분석 약 30초). CodeQL은 로컬 층 |
 | 실도구 SARIF로 T3 파이프라인 | ✅ 실제 실행 | dev 단계(그룹 5-겹 CV). test 단계는 사전 등록이 없어 거부됨(의도대로) |
-| T1 `dd-none/exact/fp/loc-cwe`, 시점 간·구성적·도구 간 채점 | ✅ 실제 실행 (2차 새 clone 검증에서는 CodeQL 구성적 세트가 30분 상한 초과 ⚠️) | Semgrep 기준 시점 간 2,245건, CodeQL+Semgrep 도구 간·구성적 약 3,800건. 가까운 라인 구성적 세트, `dd-sarif-sdk`는 미구현 |
+| T1 `dd-none/exact/fp/loc-cwe`, 시점 간·구성적·도구 간 채점 | ✅ 실제 실행 (2차 새 clone 검증에서는 CodeQL 구성적 세트가 30분 상한 초과 ⚠️) | Semgrep 기준 시점 간 정답 상태 합계 2,245건(matched 1,673 + new 281 + absent 291; README의 "1,673 정답 대응"은 이 중 matched 쌍), CodeQL+Semgrep 도구 간·구성적 약 3,800건. 가까운 라인 구성적 세트, `dd-sarif-sdk`는 미구현 |
 | T2 `rk-random/level/fp-score`와 §6.3 지표 | ✅ 실제 실행 | SAST 관련도(TP/FP)만. KEV·EPSS는 v0.5 |
 | LLM 공급자 인터페이스, mock, opt-in 실제 호출 경로 | ✅ mock만 실행 | **실제 모델 결과 없음.** 실제 API 경로는 가짜 전송으로만 테스트했다 |
 | 사람 판정 도구(`atb annotate sample/agreement`, `docs/annotation-guide.md`) | ✅ 도구만 | **사람 레이블 0건(미완)** |

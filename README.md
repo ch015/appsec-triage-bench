@@ -37,7 +37,7 @@ uv run atb run experiments/sample-llm-mock.yaml    # 합성 샘플: LLM 경로 (
 | fp-tool-level | 0.614 | 0.204 | 0.410 | [0.324, 0.544] | 0.418 | 0.696 | N/A | N/A |
 | fp-feat-lr | 1.000 | 0.102 | 0.898 | [0.853, 0.955] | 0.898 | 1.000 | 0.068 | 0.104 |
 
-T1 temporal tracking (sample): dd-none 0.178, dd-exact 0.869, dd-fp 0.897, dd-loc-cwe 0.991
+T1 temporal tracking (sample, pair accuracy): dd-none 0.178, dd-exact 0.692, dd-fp 0.897, dd-loc-cwe 0.813
 
 | fp-llm-0shot | 0.966 | 0.000 | 0.966 | ...   ← 모의 응답(고정 규칙)이라 거의 완벽하다. 모델 성능 아님
 ```
@@ -85,10 +85,11 @@ for k in base composite; do
   uv run atb scan --tool codeql --dataset specs/datasets/owasp-benchmark-java.yaml \
       --tree $T/$k --out scans/t1/$k.codeql.sarif                          # 2.5~5분
 done
-uv run atb t1 run experiments/v0.2-t1-benchmark.yaml                       # 2초
+uv run atb t1 run experiments/v0.2-t1-semgrep.yaml                         # 2초, 공개 층(Semgrep만)
+uv run atb t1 run experiments/v0.2-t1-benchmark.yaml                       # 2초, 로컬 층(CodeQL 포함)
 ```
 
-시간은 2026-11-30 개발 기기의 실측이다. Docker를 재시작한 뒤 세 번째 새 clone 검증(HEAD `308096b`)에서는 모든 단계가 통과했다. 컨테이너는 한 번에 하나씩 돌렸고, 전체 소요는 36분이다. CodeQL 스캔은 정제본 694초, T1 base 785초, T1 구성적 세트 188초로, 같은 기기에서도 크게 달랐다. 첫 실행과 첫 새 clone 검증에서는 모두 30분 상한 안에 끝났다(CodeQL 구성적 세트 645초). **두 번째 새 clone 검증에서는 CodeQL 구성적 세트 분석이 30분 상한을 넘어 중단되었고, 그래서 그 검증의 `atb t1 run`도 실행되지 않았다.** 같은 VM에서 다른 작업(쿠버네티스 노드 컨테이너 등)이 함께 돌았고, Docker 데몬이 응답하지 않는 상태가 이어졌다. 원인을 하나로 확정하지는 못했다. 이 검증에서 시간 초과 시 컨테이너가 남는 문제를 찾았고, 지금은 이름으로 컨테이너를 종료한다.
+시간은 2026-11-30 개발 기기의 실측이다. 30분 상한은 **스캔 1회당**이다(CodeQL은 DB 생성과 분석 두 컨테이너의 합계). Docker를 재시작한 뒤 세 번째 새 clone 검증(HEAD `308096b`)에서는 모든 단계가 통과했다. 컨테이너는 한 번에 하나씩 돌렸고, 전체 소요는 36분이다. CodeQL 스캔은 정제본 694초, T1 base 785초, T1 구성적 세트 188초로, 같은 기기에서도 크게 달랐다. 첫 실행과 첫 새 clone 검증에서는 모두 30분 상한 안에 끝났다(CodeQL 구성적 세트 645초). **두 번째 새 clone 검증에서는 CodeQL 구성적 세트 분석이 30분 상한을 넘어 중단되었고, 그래서 그 검증의 `atb t1 run`도 실행되지 않았다.** 같은 VM에서 다른 작업(쿠버네티스 노드 컨테이너 등)이 함께 돌았고, Docker 데몬이 응답하지 않는 상태가 이어졌다. 원인을 하나로 확정하지는 못했다. 이 검증에서 시간 초과 시 컨테이너가 남는 문제를 찾았고, 지금은 이름으로 컨테이너를 종료한다.
 
 **Semgrep CE + 자체 규칙 결과 (dev 단계, 그룹 5-겹 CV, 830건, 131 클러스터)**:
 
@@ -100,18 +101,19 @@ uv run atb t1 run experiments/v0.2-t1-benchmark.yaml                       # 2�
 | fp-feat-lr | 0.458 | 0.456 | 0.934 |
 | 무작위 순서 | — | — | 약 0.74 (`rk-random`. 결과 순서가 설치마다 다른 정제 솔트에 따라 달라서 0.744~0.745) |
 
-`fp-feat-lr`의 J 0.458은 도구 정보 없이도 얻는 0.456과 거의 같다. **이 기준선의 오탐 판정 능력은 대부분 코드 유사도에 의한 누수**라는 뜻이다. 최근접 이웃 레이블 전이 J도 0.293이다. 숫자는 이 바닥값과 함께 읽어야 한다. test 단계는 사전 등록 전이라 열지 않았다.
+`fp-feat-lr`의 J 0.458은 도구 정보 0 대조군의 J 0.456과 거의 같다. 이 대조군도 결과의 CWE는 남기므로(`null-cwe-<CWE>`) 바닥값에는 범주별 TP 비율이라는 정당한 신호가 들어 있다. CWE 사전확률만 쓰는 `fp-rule-prior`의 바닥값이 0.290이다. 그래서 정확한 해석은 **"이 기준선은 범주 정보와 코드 유사도 위에 도구 고유 정보를 거의 더하지 못한다"**이다. 최근접 이웃 레이블 전이 J는 0.293이다. 숫자는 이 바닥값들과 함께 읽어야 한다. test 단계는 사전 등록 전이라 열지 않았다.
 
-**T1 (Semgrep 시점 간, 1,673 정답 대응)**: Tracking Accuracy는 dd-none 0.146, dd-exact 0.705, dd-loc-cwe 0.849, dd-fp(자체 지문) 0.966이다. Fingerprint Stability는 0.961이다. 지역 변수 이름 변경에서만 0.770으로 떨어지고, 나머지 섭동에서는 1.000이다.
+**T1 (Semgrep만, 공개 층, `v0.2-t1-semgrep.yaml`)**: 기본 결과 2,245건 중 정답 대응은 1,673쌍이다. Tracking Accuracy(짝 일치)는 dd-none 0.146, dd-exact 0.705, dd-loc-cwe 0.849, dd-fp(자체 지문) 0.966이다. 상태 일치율은 dd-loc-cwe만 0.854로 다르고 나머지는 같다. 섭동별로 보면 dd-exact는 줄 삽입·메서드 순서 변경에서 0.000이고, dd-loc-cwe는 메서드 순서 변경에서 0.000이다. Fingerprint Stability는 지문이 유지되어야 하는 섭동 5종에서 1.000이다. 지역 변수 이름 변경은 도구 구현에 따라 다르므로 따로 보고하며 0.770이다.
 
-도구 간(CodeQL + Semgrep) 위생 검사와 구성적 세트에서 `dd-loc-cwe`의 B³ F1은 0.961이다. 다만 구성적 세트는 두 번째 케이스를 수십 줄 뒤에 붙여서, 위치 휴리스틱을 시험하는 가까운 라인 경우가 아직 없다(DESIGN §7.2).
+구성적 세트(파일당 케이스 2개)는 Semgrep만으로는 거의 판별력이 없다. Semgrep이 한 케이스에서 결과를 둘 이상 내는 일이 드물어 정답 축소율이 0.014이고, 모든 방법의 B³ F1이 0.993~1.000이다. 이 세트의 표는 순환적 위생 검사의 표와 **모든 지표에서 같다**. 두 번째 케이스를 수십 줄 뒤에 붙여 위치 휴리스틱을 시험하지 못하기 때문이다. 가까운 라인 배치, 다른 CWE 쌍, 합성 전후 결과 유지 검사는 v0.3에 넣는다(DESIGN §7.2).
 
-**CodeQL**: 스캔과 T1/T3 실행을 끝까지 했다. 약관상 공유·배포가 금지된 도구이고, 정제·섭동한 로컬 사본에 돌리는 것이 허용 범위인지에 법적 해석이 남아 있다(⚖️, DESIGN §4.3). 그래서 결과는 로컬 층으로만 두고 **수치를 이 README에 싣지 않는다.** 공개 SARIF 변환도 하지 않는다. 각자 위 명령으로 재현할 수 있다.
+**CodeQL**: 스캔과 T1/T3 실행을 끝까지 했다. 약관상 공유·배포가 금지된 도구이고, 정제·섭동한 로컬 사본에 돌리는 것이 허용 범위인지에 법적 해석이 남아 있다(⚖️, DESIGN §4.3). 그래서 CodeQL SARIF를 입력으로 쓴 실행은 **실행 전체가 로컬 층**이 된다. T3와 T1 모두 그렇다. 보고서 첫머리에 LOCAL TIER 경고가 붙고, `publishable.json`은 `manifest.json`만 공개 가능으로 둔다. 이 README에는 CodeQL을 입력으로 쓴 점수를 싣지 않는다. 결과 건수와 소요 시간 같은 재현용 운영 정보만 적는다(DESIGN §4.5-5).
 
 ## LLM 트리아지 (v0.2: 모의만)
 
 - `fp-llm-0shot`은 결과와 정제된 코드 창(±12줄)으로 JSON 판정을 요청한다. 실험 파일의 `provider`가 `mock`이면 `examples/sample/llm/mock-responses.jsonl`에서 요청 해시로 응답을 찾는다. 이 파일은 `scripts/make_llm_fixture.py`의 **고정 규칙이 만든 것이고 모델 출력이 아니다.**
-- 실제 호출(`provider: anthropic`)은 opt-in이다. `.env_template`의 다섯 변수(`ATB_ALLOW_PAID_API=1`, API 키, 호출 수·토큰·비용 상한)가 모두 있어야 시작하고, 예산은 호출 **전에** 검사한다. 단가는 실험 파일에 조회일과 함께 적는다.
+- 실제 호출(`provider: anthropic`)은 opt-in이다. 다섯 개의 **환경 변수**(`ATB_ALLOW_PAID_API=1`, `ANTHROPIC_API_KEY`, `ATB_LLM_MAX_CALLS`, `ATB_LLM_MAX_TOKENS`, `ATB_LLM_COST_CAP_USD`)를 셸에서 export해야 시작한다. `.env` 파일은 읽지 않는다. `.env_template`은 이름만 보여 준다. 실험 파일에는 `model`과 조회일을 적은 `prices: {input, output}`(USD/백만 토큰)이 반드시 있어야 한다.
+- 상한은 **데이터 폴더 단위 누적**이다. 실제 호출은 모두 `<data_dir>/cache/llm/ledger.jsonl`에 기록되고, 실행을 시작할 때 이미 쓴 양을 합산한다. 호출 **전에** 예산을 검사한다. 한 실행의 호출·토큰·비용 합계는 `results.json`의 `llm_usage`에 남는다. 상한을 초기화하려면 원장 파일을 지운다.
 - **이번 작업에서 실제 유료 API는 호출하지 않았다. 실제 모델 결과는 없다.** 실제 호출 경로는 가짜 HTTP 전송으로 요청 형식과 예산 차단만 테스트했다.
 - BenchmarkJava에는 모의 응답이 없어서 LLM 방법을 실데이터에 돌리지 않았다.
 
