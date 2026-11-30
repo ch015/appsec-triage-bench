@@ -153,20 +153,28 @@ def _cmd_scan(a: argparse.Namespace) -> int:
     from .pipeline import load_dataset, sanitize_into_cache
     from .sanitize.java import load_or_create_salt
     from .scan.tools import build_scan_tree, scan_codeql, scan_semgrep
+    from .util import sha256_text, tree_sha256
 
     ds = load_dataset(a.dataset, a.data_dir)
     if a.tree:
         tree = Path(a.tree)
+        provenance = {"tree": {"kind": "given", "tree_sha256": tree_sha256(tree)[0]}}
     else:
         salt, _ = load_or_create_salt(a.data_dir)
-        _, san, cache = sanitize_into_cache(ds, a.sanitize, a.data_dir, salt)
+        spec, san, cache = sanitize_into_cache(ds, a.sanitize, a.data_dir, salt)
         tree = build_scan_tree(ds, san, cache, a.data_dir)
+        # Which sanitised tree was scanned (V-01): `atb run` refuses a SARIF whose opaque
+        # names come from another salt or sanitising spec.
+        provenance = {"sanitized": {"salt_sha256": sha256_text(salt),
+                                    "spec_sha256": spec.sha256, "cache_key": cache.name,
+                                    "tree_sha256": tree_sha256(tree)[0]}}
     out = Path(a.out)
     if a.tool == "semgrep":
-        rec = scan_semgrep(tree, out, a.spec or "specs/tools/semgrep-ce.yaml", REPO_ROOT)
+        rec = scan_semgrep(tree, out, a.spec or "specs/tools/semgrep-ce.yaml", REPO_ROOT,
+                           provenance)
     else:
         rec = scan_codeql(tree, out, a.spec or "specs/tools/codeql-cli.yaml", a.data_dir, ds,
-                          REPO_ROOT)
+                          REPO_ROOT, provenance)
     print(json.dumps(rec, indent=2, sort_keys=True))
     return 0
 

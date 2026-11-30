@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import platform
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ from ..datasets.fetch import fetch
 from ..util import sha256_file, write_json
 from .runner import ContainerRun, Mount, ScanError, load_tool_spec, run_container
 
-SCAN_TIMEOUT_S = 30 * 60  # project rule: long jobs stop at 30 minutes
+SCAN_TIMEOUT_S = 30 * 60  # project rule: one scan (all its containers) stops at 30 minutes
 
 
 # ---------------------------------------------------------------- scan tree
@@ -43,7 +44,8 @@ def build_scan_tree(ds, san, cache: Path, data_dir: str) -> Path:
 
 
 # ---------------------------------------------------------------- Semgrep CE
-def scan_semgrep(tree: Path, out_sarif: Path, spec_path: str, repo_root: Path) -> dict[str, Any]:
+def scan_semgrep(tree: Path, out_sarif: Path, spec_path: str, repo_root: Path,
+                 provenance: dict[str, Any] | None = None) -> dict[str, Any]:
     spec = load_tool_spec(spec_path)
     rules = (repo_root / spec["rules"]).resolve()
     if not rules.is_file():
@@ -58,7 +60,8 @@ def scan_semgrep(tree: Path, out_sarif: Path, spec_path: str, repo_root: Path) -
         workdir="/src")
     info = run_container(job, timeout_s=SCAN_TIMEOUT_S,
                          log_path=out_sarif.with_suffix(".log"))
-    return _record(out_sarif, spec, {"scan": info, "rules_sha256": sha256_file(rules)})
+    return _record(out_sarif, spec, {"scan": info, "rules_sha256": sha256_file(rules),
+                                     **(provenance or {})})
 
 
 # ---------------------------------------------------------------- Maven deps (for CodeQL)
@@ -106,10 +109,12 @@ def resolve_deps(ds, spec_path: str, data_dir: str, *, write_lock: bool = False
     else:
         expected = read_lock_file(lock_path)
         missing = sorted(set(expected) - set(lock))
+        extra = sorted(set(lock) - set(expected))
         changed = sorted(k for k in expected if k in lock and lock[k] != expected[k])
-        if missing or changed:
+        if missing or changed or extra:
             raise ScanError(f"dependency snapshot differs from lock: {len(missing)} missing, "
-                            f"{len(changed)} changed (e.g. {(missing + changed)[:2]})")
+                            f"{len(changed)} changed, {len(extra)} not in lock "
+                            f"(e.g. {(missing + changed + extra)[:2]})")
     return {"resolve": info, "files": len(lock), "m2": str(m2)}
 
 
@@ -127,7 +132,8 @@ def fetch_codeql(spec_path: str, data_dir: str) -> Path:
 
 
 def scan_codeql(tree: Path, out_sarif: Path, spec_path: str, data_dir: str, ds,
-                repo_root: Path | None = None) -> dict[str, Any]:
+                repo_root: Path | None = None, provenance: dict[str, Any] | None = None
+                ) -> dict[str, Any]:
     """CodeQL buildless Java extraction + analysis, both with ``--network none``.
 
     Buildless extraction asks Maven for the classpath, so the job runs in the pinned
@@ -151,17 +157,20 @@ def scan_codeql(tree: Path, out_sarif: Path, spec_path: str, data_dir: str, ds,
         shutil.copytree(m2, work / "m2")
         mounts.append(Mount(work / "m2", "/root/.m2/repository", False))
     cq = "/opt/codeql/codeql"
+    # One deadline for the whole scan (m-04): analyze gets what create left over.
+    started = time.monotonic()
     create = run_container(ContainerRun(
         image=spec["image"], mounts=mounts,
         command=[cq, "database", "create", "/work/db", "--language=java", "--build-mode=none",
                  "--source-root=/src", *spec.get("create_args", [])]),
         timeout_s=SCAN_TIMEOUT_S, log_path=work / "create.log")
+    remaining = max(1, int(SCAN_TIMEOUT_S - (time.monotonic() - started)))
     analyze = run_container(ContainerRun(
         image=spec["image"], mounts=mounts,
         command=[cq, "database", "analyze", "/work/db", f"/qls/{suite.name}",
                  "--search-path=/opt/codeql", "--format=sarif-latest",
                  "--output=/work/result.sarif", *spec.get("analyze_args", [])]),
-        timeout_s=SCAN_TIMEOUT_S, log_path=work / "analyze.log")
+        timeout_s=remaining, log_path=work / "analyze.log")
     shutil.copyfile(work / "result.sarif", out_sarif)
     javac_errors = work / "db" / "log" / "javac-errors.log"
     n_err = (sum(1 for _ in javac_errors.open(encoding="utf-8", errors="replace"))
@@ -170,7 +179,8 @@ def scan_codeql(tree: Path, out_sarif: Path, spec_path: str, data_dir: str, ds,
     shutil.rmtree(work / "m2", ignore_errors=True)
     return _record(out_sarif, spec, {"create": create, "analyze": analyze,
                                      "arch": codeql_arch(), "javac_error_lines": n_err,
-                                     "query_suite_sha256": sha256_file(suite)})
+                                     "query_suite_sha256": sha256_file(suite),
+                                     **(provenance or {})})
 
 
 def _record(out_sarif: Path, spec: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
