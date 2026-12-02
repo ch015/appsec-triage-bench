@@ -46,7 +46,7 @@ First version meant for use on your own code.
   it now exists (V-02).
 - Malformed SARIF structures are input errors (exit 2); unexpected errors exit 3, never 1.
 - Ruff `S###` and Bandit `B###` results on the same line merge; tools without CWE get a
-  warning; Ruff's uniform level is not used as a severity.
+  warning; Ruff's uniform level and `problem.severity` are not used as a severity.
 - Files moved to another directory keep their issues (`updated`, "moved from").
 - `report.md` shows the sign of each FP signal.
 - `constraints.txt` (from uv.lock, checked in CI) for `uv tool install --constraints`;

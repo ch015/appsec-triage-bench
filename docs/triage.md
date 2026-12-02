@@ -173,8 +173,8 @@ Memory grows with the input (everything is held in memory); plan about 2 GB per
 - One `--repo` per run: results from several repositories need several runs.
 - Cross-tool merging needs a CWE on both results, or a known rule equivalence on the same
   line (Ruff `S###` = Bandit `B###`). Other results without a CWE do not merge; triage
-  warns which tools carry no CWE. Ruff writes level `error` on every result, so its level
-  is not used as a severity.
+  warns which tools carry no CWE. Ruff writes level `error` and `problem.severity: error`
+  on every result, so neither is used as a severity (an issue takes Bandit's instead).
 - A file moved to another directory keeps its issues (`updated`, "moved from ..."); a
   file renamed to another file name makes its issues `absent` + `new`.
 - With a baseline, the default gate counts new issues, issues matched only by line
