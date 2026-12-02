@@ -38,3 +38,9 @@ scan_tree:
   cases_dir: src/main/java/org/owasp/benchmark/cases
   extra_dirs: [src/main/java/org/owasp/benchmark/helpers]
   extra_files: [pom.xml]
+  # SpotBugs (v0.3) analyses bytecode: these directories of the scan tree are compiled
+  # with javac against the locked Maven dependencies (`atb deps resolve`), --network none.
+  java_sources: [src/main/java]
+  # Support code the helpers import (service.pojo.*), compiled from the verified dataset
+  # as is; only the scan tree's classes are analysed.
+  java_support_sources: [src/main/java/org/owasp/benchmark/service/pojo]

@@ -45,11 +45,15 @@ def build_scan_tree(ds, san, cache: Path, data_dir: str) -> Path:
 
 # ---------------------------------------------------------------- Semgrep CE
 def scan_semgrep(tree: Path, out_sarif: Path, spec_path: str, repo_root: Path,
-                 provenance: dict[str, Any] | None = None) -> dict[str, Any]:
+                 provenance: dict[str, Any] | None = None, config: str | None = None
+                 ) -> dict[str, Any]:
+    """Semgrep CE with the spec's own rules, or a local rules file given as ``config``
+    (registry configs such as ``p/...`` would need the network and are refused)."""
     spec = load_tool_spec(spec_path)
-    rules = (repo_root / spec["rules"]).resolve()
+    rules = Path(config).resolve() if config else (repo_root / spec["rules"]).resolve()
     if not rules.is_file():
-        raise ScanError(f"rules file not found: {spec['rules']}")
+        raise ScanError(f"rules file not found: {config or spec['rules']} (a local YAML "
+                        "file is required; scans run without network)")
     out_sarif.parent.mkdir(parents=True, exist_ok=True)
     job = ContainerRun(
         image=spec["image"],

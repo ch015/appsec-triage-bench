@@ -1,0 +1,16 @@
+# SpotBugs 4.10.5 (LGPL-2.1) with the Find Security Bugs 1.14.0 plugin (LGPL-3.0).
+# Both are downloaded by `atb tools fetch --tool spotbugs` (SHA-256 checked) into
+# data/tools/ and never redistributed. Runs on compiled classes in the pinned JDK image
+# with --network none; only SECURITY-category patterns are reported
+# (rules/spotbugs/security-only.xml), at every priority (-low).
+name: spotbugs
+version: "4.10.5+fsb-1.14.0"
+tier: public
+license: "SpotBugs LGPL-2.1; Find Security Bugs LGPL-3.0; not redistributed"
+pinned_on: "2026-12-02"
+image: maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584
+distribution: specs/tools/spotbugs-4.10.5.yaml
+plugin: specs/tools/findsecbugs-1.14.0.yaml
+include_filter: rules/spotbugs/security-only.xml
+jvm_args: ["-Xmx6g"]
+args: ["-effort:max", "-low"]

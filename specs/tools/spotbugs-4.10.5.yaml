@@ -1,0 +1,14 @@
+# SpotBugs 4.10.5 binary distribution, LGPL-2.1. sha256 equals the GitHub release asset
+# digest reported by the GitHub API (2026-12-02).
+name: spotbugs-4.10.5
+license: "LGPL-2.1; not redistributed"
+redistribute: false
+source:
+  kind: zip
+  url: https://github.com/spotbugs/spotbugs/releases/download/4.10.5/spotbugs-4.10.5.zip
+  sha256: f8eb9cf4ac8e1b29b3e29567541eef3f30b3bf49ff3880670a7963092cd8a859
+  strip_components: 1
+verify:
+  files:
+    lib/spotbugs.jar: 8d0af71a88a5324fbe10909cc2ac4145a358c9af52fd6f796bdc0b0e42c7665f
+    LICENSE.txt: a190dc9c8043755d90f8b0a75fa66b9e42d4af4c980bf5ddc633f0124db3cee7

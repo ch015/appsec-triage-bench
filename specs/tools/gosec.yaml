@@ -1,0 +1,11 @@
+# gosec (securego), Apache-2.0. Built from the pinned module version with `go install`
+# (checked against the Go checksum database) by `atb tools fetch --tool gosec`, inside the
+# pinned Go image. The target's modules are downloaded by `atb deps resolve --go DIR`
+# (public Go module proxy); the scan itself runs with --network none and GOPROXY=off.
+name: gosec
+version: "2.30.0"
+tier: public
+license: "Apache-2.0"
+pinned_on: "2026-12-02"
+image: golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
+module: github.com/securego/gosec/v2/cmd/gosec@v2.30.0

@@ -132,36 +132,79 @@ def _cmd_methods(_: argparse.Namespace) -> int:
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+TOOL_SPECS = {"semgrep": "specs/tools/semgrep-ce.yaml", "codeql": "specs/tools/codeql-cli.yaml",
+              "bandit": "specs/tools/bandit.yaml", "trivy": "specs/tools/trivy.yaml",
+              "gosec": "specs/tools/gosec.yaml", "spotbugs": "specs/tools/spotbugs.yaml"}
+
+
+def _spec(tool: str, given: str | None) -> str:
+    """Tool spec path: as given, else the default relative to the working directory, else
+    the copy inside the clone this package was installed from."""
+    if given:
+        return given
+    rel = TOOL_SPECS[tool]
+    return rel if Path(rel).is_file() else str(REPO_ROOT / rel)
+
+
 def _cmd_tools_fetch(a: argparse.Namespace) -> int:
+    from .scan import adapters
     from .scan.tools import fetch_codeql
 
-    path = fetch_codeql(a.spec, a.data_dir)
-    print(json.dumps({"codeql": str(path)}, indent=2))
+    spec = _spec(a.tool, a.spec)
+    if a.tool == "codeql":
+        rep = {"codeql": str(fetch_codeql(spec, a.data_dir))}
+    elif a.tool == "bandit":
+        rep = adapters.fetch_bandit(spec, a.data_dir, REPO_ROOT)
+    elif a.tool == "trivy":
+        rep = adapters.fetch_trivy_db(spec, a.data_dir)
+    elif a.tool == "gosec":
+        rep = adapters.fetch_gosec(spec, a.data_dir)
+    else:
+        rep = adapters.fetch_spotbugs(spec, a.data_dir, REPO_ROOT)
+    print(json.dumps(rep, indent=2, sort_keys=True))
     return 0
 
 
 def _cmd_deps(a: argparse.Namespace) -> int:
     from .pipeline import load_dataset
+    from .scan.adapters import resolve_go_modules
     from .scan.tools import resolve_deps
 
-    ds = load_dataset(a.dataset, a.data_dir)
-    print(json.dumps(resolve_deps(ds, a.spec, a.data_dir, write_lock=a.write_lock), indent=2))
+    if bool(a.dataset) == bool(a.go):
+        raise ValueError("give exactly one of --dataset (Maven, for CodeQL/SpotBugs) or "
+                         "--go DIR (Go modules, for gosec)")
+    if a.go:
+        rep = resolve_go_modules(Path(a.go), _spec("gosec", None), a.data_dir)
+    else:
+        ds = load_dataset(a.dataset, a.data_dir)
+        rep = resolve_deps(ds, a.spec, a.data_dir, write_lock=a.write_lock)
+    print(json.dumps(rep, indent=2))
     return 0
 
 
 def _cmd_scan(a: argparse.Namespace) -> int:
     from .pipeline import load_dataset, sanitize_into_cache
     from .sanitize.java import load_or_create_salt
+    from .scan import adapters
     from .scan.tools import build_scan_tree, scan_codeql, scan_semgrep
     from .util import sha256_text, tree_sha256
 
-    ds = load_dataset(a.dataset, a.data_dir)
+    if not a.dataset and not a.tree:
+        raise ValueError("give --tree DIR (your source tree) or --dataset SPEC")
+    if a.tool == "codeql" and not a.dataset:
+        raise ValueError("--tool codeql is wired for the benchmark datasets only "
+                         "(--dataset); for your own code run the CodeQL CLI and pass its "
+                         "SARIF to `atb triage`")
+    ds = load_dataset(a.dataset, a.data_dir) if a.dataset else None
     if a.tree:
         tree = Path(a.tree)
+        if not tree.is_dir():
+            raise ValueError(f"--tree {a.tree}: not a directory")
         provenance = {"tree": {"kind": "given", "tree_sha256": tree_sha256(tree)[0]}}
     else:
         salt, _ = load_or_create_salt(a.data_dir)
-        spec, san, cache = sanitize_into_cache(ds, a.sanitize, a.data_dir, salt)
+        spec, san, cache = sanitize_into_cache(ds, a.sanitize or ds.spec.get(
+            "default_sanitize", "specs/sanitize/benchmark-java.yaml"), a.data_dir, salt)
         tree = build_scan_tree(ds, san, cache, a.data_dir)
         # Which sanitised tree was scanned (V-01): `atb run` refuses a SARIF whose opaque
         # names come from another salt or sanitising spec.
@@ -169,12 +212,31 @@ def _cmd_scan(a: argparse.Namespace) -> int:
                                     "spec_sha256": spec.sha256, "cache_key": cache.name,
                                     "tree_sha256": tree_sha256(tree)[0]}}
     out = Path(a.out)
+    spec = _spec(a.tool, a.spec)
     if a.tool == "semgrep":
-        rec = scan_semgrep(tree, out, a.spec or "specs/tools/semgrep-ce.yaml", REPO_ROOT,
-                           provenance)
+        rec = scan_semgrep(tree, out, spec, REPO_ROOT, provenance, config=a.config)
+    elif a.tool == "codeql":
+        rec = scan_codeql(tree, out, spec, a.data_dir, ds, REPO_ROOT, provenance)
+    elif a.tool == "bandit":
+        rec = adapters.scan_bandit(tree, out, spec, a.data_dir, provenance)
+    elif a.tool == "trivy":
+        rec = adapters.scan_trivy(tree, out, spec, a.data_dir, provenance)
+    elif a.tool == "gosec":
+        rec = adapters.scan_gosec(tree, out, spec, a.data_dir, provenance)
     else:
-        rec = scan_codeql(tree, out, a.spec or "specs/tools/codeql-cli.yaml", a.data_dir, ds,
-                          REPO_ROOT, provenance)
+        java = (ds.spec.get("scan_tree") or {}).get("java_sources") if ds and not a.tree \
+            else None
+        m2 = Path(a.data_dir) / "tools" / "m2" / ds.spec["name"] if ds else None
+        if java and (m2 is None or not m2.is_dir()):
+            raise ValueError("SpotBugs on a dataset compiles it against its Maven "
+                             "dependencies: run `atb deps resolve --dataset ...` first")
+        rec = adapters.scan_spotbugs(
+            tree, out, spec, a.data_dir, REPO_ROOT, classes=a.classes,
+            aux_jars=Path(a.aux_jars) if a.aux_jars else (m2 if java else None),
+            compile_sources=java,
+            support_sources=[ds.root / d for d in (ds.spec.get("scan_tree") or {}).get(
+                "java_support_sources", [])] if java else None,
+            provenance=provenance)
     print(json.dumps(rec, indent=2, sort_keys=True))
     return 0
 
@@ -282,30 +344,41 @@ def build_parser() -> argparse.ArgumentParser:
 
     t = sub.add_parser("tools", help="analysis tool binaries")
     tsub = t.add_subparsers(dest="tools_cmd", required=True)
-    tf = tsub.add_parser("fetch", help="download and verify the CodeQL bundle (network)")
-    tf.add_argument("--spec", default="specs/tools/codeql-cli.yaml")
+    tf = tsub.add_parser("fetch", help="download/install a pinned analysis tool (network)")
+    tf.add_argument("--tool", choices=sorted(TOOL_SPECS.keys() - {"semgrep"}),
+                    default="codeql",
+                    help="codeql: CLI bundle; bandit: pip --require-hashes; trivy: "
+                         "vulnerability DB; gosec: go install; spotbugs: SpotBugs + FSB")
+    tf.add_argument("--spec", help="tool spec (default: specs/tools/<tool>.yaml)")
     tf.add_argument("--data-dir", default="data")
     tf.set_defaults(func=_cmd_tools_fetch)
 
     d = sub.add_parser("deps", help="dataset build dependencies (for CodeQL types)")
     dsub = d.add_subparsers(dest="deps_cmd", required=True)
-    dr = dsub.add_parser("resolve", help="resolve Maven deps in a container (network) "
-                                         "and check them against the committed lock")
-    dr.add_argument("--dataset", required=True)
+    dr = dsub.add_parser("resolve", help="resolve Maven deps of a dataset (checked against "
+                                         "the committed lock) or Go modules of a tree "
+                                         "(network, in a container)")
+    dr.add_argument("--dataset")
+    dr.add_argument("--go", metavar="DIR", help="Go module tree to download modules for "
+                                                "(gosec)")
     dr.add_argument("--spec", default="specs/tools/maven-deps-benchmark-java.yaml")
     dr.add_argument("--write-lock", action="store_true")
     dr.add_argument("--data-dir", default="data")
     dr.set_defaults(func=_cmd_deps)
 
-    sc = sub.add_parser("scan", help="run Semgrep CE or CodeQL in a local container "
+    sc = sub.add_parser("scan", help="run a pinned analysis tool in a local container "
                                      "(--network none) and write SARIF")
-    sc.add_argument("--tool", choices=["semgrep", "codeql"], required=True)
-    sc.add_argument("--dataset", required=True)
-    sc.add_argument("--sanitize", default="specs/sanitize/benchmark-java.yaml")
-    sc.add_argument("--tree", help="scan this directory instead of the sanitised tree "
-                                   "(used for T1 trees)")
-    sc.add_argument("--spec", help="tool spec (default: specs/tools/<tool>...)")
-    sc.add_argument("--out", required=True)
+    sc.add_argument("--tool", choices=sorted(TOOL_SPECS), required=True)
+    sc.add_argument("--dataset", help="benchmark dataset spec: scan its sanitised tree")
+    sc.add_argument("--sanitize", help="sanitising spec (default: the dataset's)")
+    sc.add_argument("--tree", help="scan this directory (your code, or a T1 tree)")
+    sc.add_argument("--config", help="semgrep only: rules file to use instead of the "
+                                      "spec's own rules")
+    sc.add_argument("--classes", help="spotbugs only: directory of .class files, relative "
+                                      "to --tree")
+    sc.add_argument("--aux-jars", help="spotbugs only: directory of dependency jars")
+    sc.add_argument("--spec", help="tool spec (default: specs/tools/<tool>.yaml)")
+    sc.add_argument("--out", required=True, help="SARIF file to write (+ .scan.json)")
     sc.add_argument("--data-dir", default="data")
     sc.set_defaults(func=_cmd_scan)
 

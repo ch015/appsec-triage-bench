@@ -1,0 +1,13 @@
+# Find Security Bugs plugin 1.14.0 from Maven Central, LGPL-3.0 (POM: GNU Lesser General
+# Public License). SHA-1 matches Maven Central's .sha1 file; SHA-256 computed 2026-12-02.
+name: findsecbugs-1.14.0
+license: "LGPL-3.0; not redistributed"
+redistribute: false
+source:
+  kind: file
+  url: https://repo1.maven.org/maven2/com/h3xstream/findsecbugs/findsecbugs-plugin/1.14.0/findsecbugs-plugin-1.14.0.jar
+  filename: findsecbugs-plugin-1.14.0.jar
+  sha256: 6fa340344fa433ff46c2985dab1010e8bc739f9395c983594a5240095e92abc8
+verify:
+  files:
+    findsecbugs-plugin-1.14.0.jar: 6fa340344fa433ff46c2985dab1010e8bc739f9395c983594a5240095e92abc8

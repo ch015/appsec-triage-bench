@@ -1,0 +1,12 @@
+# Trivy (Aqua Security), Apache-2.0, official image pinned by digest. SCA only
+# (--scanners vuln) on lock/manifest files. The vulnerability DB (public, built by Aqua
+# from NVD, GitHub Advisories, OS and language advisories) is downloaded by
+# `atb tools fetch --tool trivy` into data/tools/trivy-cache (not redistributed); scans
+# run with --network none, --skip-db-update and --offline-scan, so results depend on the
+# DB date, which each scan records.
+name: trivy
+version: "0.77.0"
+tier: public
+license: "Apache-2.0 (Trivy); vulnerability DB: Aqua trivy-db terms, not redistributed"
+pinned_on: "2026-12-02"
+image: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36

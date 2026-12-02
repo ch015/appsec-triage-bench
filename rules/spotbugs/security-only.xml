@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- appsec-triage-bench (MIT): report only SpotBugs/Find Security Bugs patterns in the
+     SECURITY category. -->
+<FindBugsFilter>
+  <Match>
+    <Bug category="SECURITY"/>
+  </Match>
+</FindBugsFilter>
