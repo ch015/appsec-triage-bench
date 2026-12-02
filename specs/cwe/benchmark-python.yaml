@@ -1,0 +1,50 @@
+# OWASP Benchmark for Python 0.1 category → CWE (DESIGN §5.3, §5.4). The CWE of each
+# category is the value in expectedresults-0.1.csv (checked 2026-12-02: every row of a
+# category carries the same CWE). Exact matching, as for Java.
+match: exact
+max_distance: 2
+categories:
+  cmdi:            {cwe: 78,  accept: []}
+  codeinj:         {cwe: 94,  accept: []}
+  deserialization: {cwe: 502, accept: []}
+  hash:            {cwe: 328, accept: []}
+  ldapi:           {cwe: 90,  accept: []}
+  pathtraver:      {cwe: 22,  accept: []}
+  redirect:        {cwe: 601, accept: []}
+  securecookie:    {cwe: 614, accept: []}
+  sqli:            {cwe: 89,  accept: []}
+  trustbound:      {cwe: 501, accept: []}
+  weakrand:        {cwe: 330, accept: []}
+  xpathi:          {cwe: 643, accept: []}
+  xss:             {cwe: 79,  accept: []}
+  xxe:             {cwe: 611, accept: []}
+
+# Bandit 1.9.4 names some weaknesses with a broader or different CWE than the benchmark
+# category (its SARIF tags, checked 2026-12-02 on the BenchmarkPython scan). These rule
+# IDs are mapped to the category CWE before gold labelling; the reasons:
+#   B102 exec_used, B307 eval      Bandit: CWE-78   → code injection (94)
+#   B506 yaml_load                 Bandit: CWE-20   → unsafe deserialisation (502)
+#   B324 hashlib (md5/sha1)        Bandit: CWE-327  → weak hash (328)
+#   B313-B320 xml parse calls      Bandit: CWE-20   → XXE (611)
+#   B405-B410 xml module imports   Bandit: CWE-20   → XXE (611)
+# Any other Bandit rule keeps its own CWE. Changing this table changes gold labels.
+tool_rule_cwe:
+  bandit:
+    B102: [94]
+    B307: [94]
+    B506: [502]
+    B324: [328]
+    B313: [611]
+    B314: [611]
+    B315: [611]
+    B316: [611]
+    B317: [611]
+    B318: [611]
+    B319: [611]
+    B320: [611]
+    B405: [611]
+    B406: [611]
+    B407: [611]
+    B408: [611]
+    B409: [611]
+    B410: [611]

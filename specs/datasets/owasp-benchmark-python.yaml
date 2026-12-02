@@ -1,0 +1,41 @@
+# OWASP Benchmark for Python 0.1 (DESIGN §4.1, v0.3). GPL-3.0 (repository LICENSE):
+# never committed or redistributed; `atb fetch` downloads it into data/ (git-ignored)
+# and verifies the hashes below. 1,230 Flask test cases, 14 categories.
+name: owasp-benchmark-python
+version: "0.1"
+license: GPL-3.0
+redistribute: false
+homepage: https://github.com/OWASP-Benchmark/BenchmarkPython
+pinned_on: "2026-12-02"
+source:
+  kind: tar.gz
+  url: https://codeload.github.com/OWASP-Benchmark/BenchmarkPython/tar.gz/f1291485808b66e20ddb6b01b10dc71b3df8c8ba
+  commit: f1291485808b66e20ddb6b01b10dc71b3df8c8ba   # main, committed 2026-05-19
+  sha256: 0defda4cce2ea7675fbeae5b059b4d7cca7d49232529367133feb1adfb529096
+  strip_components: 1
+verify:
+  files:
+    expectedresults-0.1.csv: 6396f37c97cfd0c018db3d8750095ce6c678a083f83620cfb3e88fe27a46bb0c
+    app.py: 1e66534772ea54e7fa0c5ed395fba345c281f697bae2277ad637af779a17aeb7
+    LICENSE: 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986
+  trees:
+    testcode:
+      glob: "*.py"
+      files: 1230
+      sha256: 6cbc17b1a033de38946c70997c08b2e4629c40091ae7f680aabdfb39c508f9e4
+    helpers:
+      glob: "**/*.py"
+      files: 5
+      sha256: 88db0d5a1635b19a7908b389c7cbd731de8e0c0275c9e16bc685891ead11f629
+layout:
+  expected_results: expectedresults-0.1.csv
+  testcode_dir: testcode
+  extension: .py
+  test_name_pattern: 'BenchmarkTest\d{5}'
+  test_name_prefix: BenchmarkTest
+default_sanitize: specs/sanitize/benchmark-python.yaml
+scan_tree:
+  # Sanitised cases go here; the helpers and app.py are copied unchanged.
+  cases_dir: testcode
+  extra_dirs: [helpers]
+  extra_files: [app.py]

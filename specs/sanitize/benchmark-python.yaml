@@ -1,0 +1,46 @@
+# Line-preserving clue removal for OWASP-Benchmark-style Python test cases (DESIGN §5.6,
+# v0.3). Same placeholders and rule semantics as benchmark-java.yaml. The Python lexer
+# (sanitize/pylex.py) blanks `#` comments and docstrings (the module header names the
+# benchmark), keeping every line and column.
+id: benchmark-python-sanitize-v0.3
+language: python
+
+opaque_ids:
+  prefix: Case
+
+rules:
+  # Route and template paths: '/benchmark/pathtraver-00/BenchmarkTest00001'
+  - name: route-category-path
+    pattern: '/(?:${categories})-\d+/'
+    replacement: '/t/'
+  - name: route-benchmark-prefix
+    pattern: '/benchmark/'
+    replacement: '/app/'
+  - name: test-name-prefix-literal
+    where: string
+    pattern: '^"${test_name_prefix}"$'
+    replacement: '"${opaque_prefix}"'
+
+protected_strings:
+  - '(?i)^[rbuf]*["''](?:md[245]|sha[-_]?\d*|blake2[bs]?|sha3_\d+)["'']$'
+
+clues:
+  strict:
+    - name: test-name
+      pattern: '${test_name_pattern}'
+    - name: test-name-prefix
+      pattern: '${test_name_prefix}'
+    - name: category-path
+      pattern: '/(?:${categories})-\d+'
+    - name: cwe-id
+      pattern: '(?i)\bcwe[-_ ]?\d+'
+  advisory:
+    - name: vocabulary
+      pattern: '(?i)vuln|safe|good|bad|flaw|fixed'
+      where: [ident, string]
+    - name: category-word
+      pattern: '(?i)\b(?:${categories})\b'
+      where: [string]
+    - name: benchmark-word
+      pattern: '(?i)\bbenchmark\b'
+      where: [string]

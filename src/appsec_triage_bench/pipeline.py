@@ -96,7 +96,8 @@ def load_dataset(spec_path: str, data_dir: str = "data") -> Dataset:
     layout = spec["layout"]
     cases = read_expected_results(root / layout["expected_results"])
     pattern = re.compile(layout["test_name_pattern"])
-    case_files = {p.stem: p for p in sorted((root / layout["testcode_dir"]).glob("*.java"))
+    ext = layout.get("extension", ".java")
+    case_files = {p.stem: p for p in sorted((root / layout["testcode_dir"]).glob(f"*{ext}"))
                   if pattern.fullmatch(p.stem)}
     missing = sorted(set(cases) - set(case_files))
     if missing:
@@ -305,6 +306,11 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
 
     # 3. gold (scorer side: the only place that holds the alias)
     cwe_map = CategoryMap.load(exp["cwe_map"])
+    # A tool may name a weakness with another CWE than the dataset's category (Bandit:
+    # eval → CWE-78). The map's explicit per-rule table fixes that before anything reads
+    # the CWE (gold and method features alike).
+    for f in findings:
+        f.cwe = cwe_map.remap(f.tool, f.rule_id, f.cwe)
     graph = CweGraph.from_xml(exp["cwe_xml"]) if exp.get("cwe_xml") else None
     gold = label_findings(findings, ds.cases, layout["test_name_pattern"], cwe_map, graph,
                           alias=san.alias)
@@ -493,7 +499,8 @@ def run(experiment_path: str, results_dir: str = "results", *, phase: str = "dev
     public: dict[str, Any] = {}
     if exp.get("export_public", False):
         profile = load_profile(exp.get("public_profile"))
-        originals = [p.read_text(encoding="utf-8") for p in sorted(ds.root.rglob("*.java"))]
+        ext = ds.spec["layout"].get("extension", ".java")
+        originals = [p.read_text(encoding="utf-8") for p in sorted(ds.root.rglob(f"*{ext}"))]
         for s in exp["sarif"]:
             if s.get("tier", "public") == "local":
                 # Local-tier tool output (e.g. CodeQL) is never published (DESIGN §4.5-5).

@@ -1,4 +1,5 @@
-"""Line-preserving clue removal for Java test cases (DESIGN §5.6) and clue detection.
+"""Line-preserving clue removal for Java and Python test cases (DESIGN §5.6) and clue
+detection. The language comes from the sanitising spec (``language:``, default java).
 
 What v0.1 does:
 * blanks every comment (characters → spaces, newlines kept: lines and columns stay),
@@ -35,7 +36,17 @@ from string import Template
 from typing import Any
 
 from ..util import sha256_text
-from .javalex import blank_comments, string_value, tokenize
+from . import javalex, pylex
+
+LEXERS = {"java": javalex, "python": pylex}
+EXTENSIONS = {"java": ".java", "python": ".py"}
+
+
+def lexer(language: str):
+    if language not in LEXERS:
+        raise ValueError(f"no sanitiser lexer for language {language!r}; "
+                         f"supported: {sorted(LEXERS)}")
+    return LEXERS[language]
 
 SALT_ENV = "ATB_SANITIZE_SALT"
 MIN_DIGITS = 8
@@ -71,6 +82,7 @@ class SanitizeSpec:
     strict: list[dict[str, Any]]
     advisory: list[dict[str, Any]]
     sha256: str
+    language: str = "java"
 
     @classmethod
     def load(cls, path: str | Path, *, test_name_pattern: str, test_name_prefix: str,
@@ -98,7 +110,7 @@ class SanitizeSpec:
             test_name_prefix=test_name_prefix, opaque_prefix=opaque_prefix, salt=salt,
             rules=spec.get("rules", []), protected_strings=spec.get("protected_strings", []),
             strict=spec["clues"]["strict"], advisory=spec["clues"].get("advisory", []),
-            sha256=sha256_text(raw),
+            sha256=sha256_text(raw), language=spec.get("language", "java"),
         )
 
     def id_regex(self) -> re.Pattern[str]:
@@ -140,7 +152,7 @@ def _apply_string_rules(out: str, rules: list[dict[str, Any]],
                  re.compile(r["string_match"]) if r.get("string_match") else None)
                 for r in rules]
     parts = []
-    for tok in tokenize(out):
+    for tok in lexer(spec.language).tokenize(out):
         if tok.kind != "string" or any(p.search(tok.text) for p in protected):
             parts.append(tok.text)
             continue
@@ -160,7 +172,7 @@ def sanitize_source(src: str, name_to_id: dict[str, str], spec: SanitizeSpec,
                     hits: Counter[str], changed: Counter[str] | None = None) -> str:
     """Comments → spaces, test names → opaque IDs, code rules, then string rules."""
     changed = Counter() if changed is None else changed
-    out = blank_comments(src)
+    out = lexer(spec.language).blank_comments(src)
     name_re = re.compile(spec.test_name_pattern)
 
     def repl_name(m: re.Match[str]) -> str:
@@ -188,14 +200,15 @@ def detect_clues(src: str, spec: SanitizeSpec) -> dict[str, list[tuple[int, str]
         for m in rx.finditer(src):
             line = src.count("\n", 0, m.start()) + 1
             found.setdefault(rule["name"], []).append((line, m.group(0)))
-    tokens = tokenize(src) if spec.advisory else []
+    lex = lexer(spec.language)
+    tokens = lex.tokenize(src) if spec.advisory else []
     for rule in spec.advisory:
         rx = re.compile(rule["pattern"])
         where = set(rule.get("where", ["ident", "string"]))
         for tok in tokens:
             if tok.kind not in where:
                 continue
-            body = string_value(tok) if tok.kind == "string" else tok.text
+            body = lex.string_value(tok) if tok.kind == "string" else tok.text
             for m in rx.finditer(body):
                 found.setdefault(rule["name"], []).append((tok.line, m.group(0)))
     return found
@@ -203,7 +216,7 @@ def detect_clues(src: str, spec: SanitizeSpec) -> dict[str, list[tuple[int, str]
 
 def sanitize_cases(case_files: dict[str, Path], out_dir: Path, spec: SanitizeSpec
                    ) -> SanitizeResult:
-    """Sanitise {test-case name: source path} into ``out_dir/cases/<opaque>.java``."""
+    """Sanitise {test-case name: source path} into ``out_dir/cases/<opaque><ext>``."""
     name_to_id = {n: opaque_id(n, spec.opaque_prefix, spec.salt) for n in case_files}
     if len(set(name_to_id.values())) != len(name_to_id):
         raise ValueError("opaque ID collision; regenerate the salt")
@@ -224,7 +237,7 @@ def sanitize_cases(case_files: dict[str, Path], out_dir: Path, spec: SanitizeSpe
         clean = sanitize_source(src, name_to_id, spec, hits, changed)
         if clean.count("\n") != src.count("\n"):
             mismatches.append(name)
-        rel = f"cases/{name_to_id[name]}.java"
+        rel = f"cases/{name_to_id[name]}{EXTENSIONS[spec.language]}"
         (out_dir / rel).write_text(clean, encoding="utf-8")
         files[name] = rel
         for rule, matches in detect_clues(clean, spec).items():

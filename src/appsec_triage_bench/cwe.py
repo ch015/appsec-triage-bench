@@ -87,12 +87,14 @@ class CategoryMap:
     """Per-dataset category → accepted CWE table (``specs/cwe/<dataset>.yaml``)."""
 
     def __init__(self, categories: dict[str, Category], mode: str = "exact",
-                 max_distance: int = 2):
+                 max_distance: int = 2,
+                 tool_rule_cwe: dict[tuple[str, str], list[int]] | None = None):
         if mode not in ("exact", "same-category"):
             raise ValueError(f"unknown CWE match mode {mode!r}")
         self.categories = categories
         self.mode = mode
         self.max_distance = max_distance
+        self.tool_rule_cwe = tool_rule_cwe or {}
 
     @classmethod
     def load(cls, path: str | Path) -> CategoryMap:
@@ -101,7 +103,14 @@ class CategoryMap:
         for name, entry in spec["categories"].items():
             accept = tuple(sorted(set(entry.get("accept", [])) | {entry["cwe"]}))
             cats[name] = Category(name, int(entry["cwe"]), accept)
-        return cls(cats, spec.get("match", "exact"), int(spec.get("max_distance", 2)))
+        trc = {(str(tool).lower(), str(rule)): [int(c) for c in cwes]
+               for tool, rules in (spec.get("tool_rule_cwe") or {}).items()
+               for rule, cwes in rules.items()}
+        return cls(cats, spec.get("match", "exact"), int(spec.get("max_distance", 2)), trc)
+
+    def remap(self, tool: str, rule_id: str | None, cwes: list[int]) -> list[int]:
+        """CWE of a result after the map's per-tool rule table (``tool_rule_cwe``)."""
+        return self.tool_rule_cwe.get((tool.lower(), str(rule_id)), cwes)
 
     def matches(self, category: str, finding_cwes: list[int],
                 graph: CweGraph | None = None) -> bool:

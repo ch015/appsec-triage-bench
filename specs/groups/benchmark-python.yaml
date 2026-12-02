@@ -1,0 +1,65 @@
+# Static signature for template-group extraction on BenchmarkPython 0.1 (DESIGN §5.6,
+# v0.3). Written from call-name frequency counts over the pinned commit f1291485
+# (2026-12-02). First match wins. An approximation (🔶), as for Java.
+group_by: [category, source, sink]
+
+sources:
+  separate-request: 'request_wrapper\(|get_form_parameter\(|get_query_parameter\('
+  cookies: 'request\.cookies\.get'
+  form-list: 'request\.form\.getlist'
+  form-keys: 'request\.form\.keys'
+  form: 'request\.form\.get\('
+  args-list: 'request\.args\.getlist'
+  args: 'request\.args\.get\('
+  header-list: 'request\.headers\.(?:getlist|get_all)'
+  header-keys: 'request\.headers\.keys'
+  header: 'request\.headers\.get\('
+  query-string: 'request\.query_string'
+  path: 'request\.path'
+  stream: 'request\.stream'
+
+sinks:
+  cmdi:
+    subprocess-run: 'subprocess\.run\('
+    os-command: 'os\.(?:system|popen)\('
+  codeinj:
+    exec: '\bexec\('
+    eval: '\beval\('
+  deserialization:
+    pickle: 'pickle\.loads?\('
+    yaml-load: 'yaml\.load\('
+    yaml-safe-load: 'yaml\.safe_load\('
+  hash:
+    hashlib-new: 'hashlib\.new\('
+    md5: 'hashlib\.md5\('
+    sha1: 'hashlib\.sha1\('
+    sha2: 'hashlib\.sha(?:224|256|384|512)\('
+  ldapi:
+    search: '\.search\('
+  pathtraver:
+    codecs-open: 'codecs\.open\('
+    pathlib: 'pathlib\.Path\('
+    open: '\bopen\('
+  redirect:
+    redirect: '\bredirect\('
+  securecookie:
+    set-cookie: 'set_cookie\('
+  sqli:
+    executescript: '\.executescript\('
+    execute: '\.execute\('
+  trustbound:
+    session: 'flask\.session'
+  weakrand:
+    system-random: 'SystemRandom'
+    secrets: 'secrets\.'
+    getrandbits: 'getrandbits\('
+    random: 'random\.(?:randint|random|choice|uniform|randrange)\('
+  xpathi:
+    xpath: '\.xpath\('
+  xss:
+    escape: 'markupsafe\.escape|html\.escape|escape_for_html'
+    response: 'RESPONSE'
+  xxe:
+    sax: 'make_parser\('
+    minidom: 'minidom\.parseString\('
+    lxml: 'etree\.(?:fromstring|parse|XMLParser)\('
