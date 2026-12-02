@@ -1,0 +1,22 @@
+# Versions of atb's runtime dependencies as locked in uv.lock (uv export, checked in CI).
+# Install with them: uv tool install --constraints constraints.txt <path or git URL>
+attrs==26.1.0
+    # via
+    #   jsonschema
+    #   referencing
+jsonschema==4.26.0
+    # via appsec-triage-bench
+jsonschema-specifications==2025.9.1
+    # via jsonschema
+pyyaml==6.0.4
+    # via appsec-triage-bench
+referencing==0.37.0
+    # via
+    #   jsonschema
+    #   jsonschema-specifications
+rpds-py==2026.9.1
+    # via
+    #   jsonschema
+    #   referencing
+typing-extensions==4.16.0 ; python_full_version < '3.13'
+    # via referencing

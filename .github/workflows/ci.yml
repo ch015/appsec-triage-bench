@@ -1,4 +1,4 @@
-# Offline CI: lint, unit tests and the deterministic sample run.
+# Offline CI: lint, unit tests, deterministic sample runs and `atb triage` checks.
 # No secrets are used. Jobs never download datasets, never run analysis tools and
 # never call paid APIs (DESIGN §8.1: CI runs on committed fixtures only).
 name: ci
@@ -60,3 +60,27 @@ jobs:
           check t1
       - name: LLM mock fixture is reproducible
         run: uv run python scripts/make_llm_fixture.py --check
+      - name: atb triage on committed real Semgrep output (reruns, exit codes)
+        run: |
+          t() { uv run atb triage -q --repo examples/sample "$@"; }
+          S=examples/sample/t1/base.semgrep.sarif
+          t --sarif $S --out-dir /tmp/tri-a
+          t --sarif $S --out-dir /tmp/tri-b
+          for f in triage.json report.md report.html triaged.sarif; do
+            cmp /tmp/tri-a/$f /tmp/tri-b/$f
+          done
+          # the same scan as baseline: nothing new, so even --fail-on info passes (exit 0)
+          t --sarif $S --baseline /tmp/tri-a --fail-on info --out-dir /tmp/tri-c
+          # without a baseline every issue is in scope: --fail-on info must fail (exit 1)
+          rc=0; t --sarif $S --fail-on info --out-dir /tmp/tri-d || rc=$?
+          test "$rc" = 1
+          # a missing or unreadable input is a usage error (exit 2)
+          rc=0; uv run atb triage --sarif /tmp/missing.sarif --out-dir /tmp/tri-e || rc=$?
+          test "$rc" = 2
+          rc=0; uv run atb triage --sarif README.md --out-dir /tmp/tri-f || rc=$?
+          test "$rc" = 2
+      - name: constraints.txt matches uv.lock (install path for uv tool / pipx users)
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project --no-header \
+            -o /tmp/constraints.txt > /dev/null
+          diff <(grep -v '^#' constraints.txt) <(grep -v '^#' /tmp/constraints.txt)
