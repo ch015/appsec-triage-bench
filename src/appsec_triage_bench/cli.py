@@ -115,7 +115,8 @@ def _cmd_export(a: argparse.Namespace) -> int:
 def _cmd_run(a: argparse.Namespace) -> int:
     from .pipeline import run
 
-    res = run(a.experiment, a.results_dir, phase=a.phase, data_dir=a.data_dir,
+    res = run(a.experiment, a.results_dir, phase=a.phase,
+              data_dir=a.data_dir or os.environ.get("ATB_DATA_DIR"),
               argv=["atb", *sys.argv[1:]])
     out = Path(a.results_dir) / res["run_id"]
     print((out / "report.md").read_text(encoding="utf-8"))
@@ -280,7 +281,8 @@ def _cmd_t1_prepare(a: argparse.Namespace) -> int:
 def _cmd_t1_run(a: argparse.Namespace) -> int:
     from .dedup.run import run
 
-    res = run(a.experiment, a.results_dir, data_dir=a.data_dir)
+    res = run(a.experiment, a.results_dir,
+              data_dir=a.data_dir or os.environ.get("ATB_DATA_DIR"))
     out = Path(a.results_dir) / res["run_id"]
     print((out / "report.md").read_text(encoding="utf-8"))
     print(f"wrote {out}/")
@@ -394,8 +396,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="dev: group CV inside dev only (default). test: needs a matching "
                         "prereg sha256 in the experiment")
     r.add_argument("--data-dir", default=None,
-                   help="fetched data, salt and sanitised cache (default: experiment's "
-                        "data_dir or ./data)")
+                   help="fetched data, salt and sanitised cache (default: $ATB_DATA_DIR, "
+                        "else the experiment's data_dir, else ./data)")
     r.set_defaults(func=_cmd_run)
 
     m = sub.add_parser("methods", help="list triage methods")
@@ -458,7 +460,8 @@ def build_parser() -> argparse.ArgumentParser:
     tr = t1sub.add_parser("run", help="score dd-* methods on scanned T1 trees")
     tr.add_argument("experiment")
     tr.add_argument("--results-dir", default="results")
-    tr.add_argument("--data-dir", default=None)
+    tr.add_argument("--data-dir", default=None,
+                    help="default: $ATB_DATA_DIR, else the experiment's data_dir, else ./data")
     tr.set_defaults(func=_cmd_t1_run)
 
     tg = sub.add_parser(
