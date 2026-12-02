@@ -35,7 +35,11 @@ def _loc(i: dict) -> str:
 def _why(i: dict, k: int = 3) -> str:
     sig = [r for r in i["priority"]["reasons"] if r["signal"] != "fp-likelihood"]
     fp = [r for r in i["fp_likelihood"]["reasons"] if r["signal"] != "prior"]
-    parts = [r["text"] for r in sig[:k]] + [f"FP: {r['text']}" for r in fp[:k]]
+    # The sign says which way a signal moves the FP likelihood (log-odds), so "a tool
+    # reports high confidence" (−0.6) does not read as a reason to suspect an FP.
+    parts = [r["text"] for r in sig[:k]] + [
+        f"FP {'+' if r['effect'] > 0 else '−'}{abs(r['effect']):g}: {r['text']}"
+        for r in fp[:k]]
     return "; ".join(parts)
 
 
