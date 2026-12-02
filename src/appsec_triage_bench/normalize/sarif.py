@@ -92,6 +92,22 @@ def _rules(run: dict) -> list[dict]:
     return ((run.get("tool") or {}).get("driver") or {}).get("rules") or []
 
 
+_BY_ID: dict[int, tuple[list, dict]] = {}
+
+
+def _rules_by_id(rules: list[dict]) -> dict:
+    """id → descriptor, built once per rules array (a run can hold thousands of rules,
+    e.g. one per CVE, and results look their rule up one by one)."""
+    hit = _BY_ID.get(id(rules))
+    if hit is not None and hit[0] is rules:
+        return hit[1]
+    if len(_BY_ID) > 64:
+        _BY_ID.clear()
+    by_id = {r.get("id"): r for r in rules}
+    _BY_ID[id(rules)] = (rules, by_id)
+    return by_id
+
+
 def _descriptor(result: dict, run: dict) -> dict | None:
     rules = _rules(run)
     ref = result.get("rule") or {}
@@ -104,7 +120,7 @@ def _descriptor(result: dict, run: dict) -> dict | None:
     rule_id = ref.get("id") or result.get("ruleId")
     if rule_id is None:
         return None
-    by_id = {r.get("id"): r for r in rules}
+    by_id = _rules_by_id(rules)
     if rule_id in by_id:
         return by_id[rule_id]
     # §3.27.5: a hierarchical ruleId "a/b" may refer to descriptor "a"

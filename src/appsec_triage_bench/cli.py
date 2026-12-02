@@ -1,7 +1,8 @@
 """Command line: ``atb <command>``.
 
-Commands: fetch, verify, normalize, sanitize, split, run, export-public, methods,
-tools, deps, scan, t1, annotate. See README for which ones touch the network or need a
+Commands: triage (for your own SARIF results), and the benchmark commands fetch,
+verify, normalize, sanitize, split, run, export-public, methods, tools, deps, scan, t1,
+annotate. See README for which ones touch the network or need a
 container engine.
 """
 
@@ -293,6 +294,38 @@ def _cmd_annotate_agreement(a: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_triage(a: argparse.Namespace) -> int:
+    from .triage.run import Options, triage
+
+    formats = tuple(f.strip() for f in a.format.split(",") if f.strip())
+    opt = Options(sarif=a.sarif, out_dir=a.out_dir, repo=a.repo, baseline=a.baseline,
+                  decisions=a.decisions, kev=a.kev, fail_on=a.fail_on,
+                  fail_scope=a.fail_scope, window=a.window, top=a.top, formats=formats,
+                  strip_prefix=a.strip_prefix or [], category=a.category,
+                  sarif_schema=a.sarif_schema)
+    doc, code, timings = triage(opt)
+    s = doc["summary"]
+    b = s["baseline"]
+    lines = [f"{s['results']} results -> {s['issues']} issues "
+             f"({s['merged_results']} merged, {s['multi_tool_issues']} multi-tool)",
+             "by priority: " + ", ".join(f"{k} {v}" for k, v in s["by_bucket"].items())]
+    if b:
+        lines.append(f"baseline: new {b['new']}, unchanged {b['unchanged']}, "
+                     f"updated {b['updated']}, absent {b['absent']}")
+    g = doc["gate"]
+    if g["fail_on"] != "never":
+        lines.append(f"gate --fail-on {g['fail_on']} ({g['scope']}): "
+                     f"{len(g['breaching'])} breaching -> exit {code}")
+    for w in doc["warnings"]:
+        lines.append(f"warning: {w}")
+    lines.append(f"wrote {', '.join(opt.formats)} to {a.out_dir}/")
+    if not a.quiet:
+        print("\n".join(lines))
+    print(f"atb triage: {s['results']} results in {timings['total_s']:.2f}s",
+          file=sys.stderr)
+    return code
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="atb", description=__doc__.splitlines()[0])
     p.add_argument("--version", action="version", version=f"atb {__version__}")
@@ -417,6 +450,60 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--results-dir", default="results")
     tr.add_argument("--data-dir", default=None)
     tr.set_defaults(func=_cmd_t1_run)
+
+    tg = sub.add_parser(
+        "triage", help="de-duplicate, prioritise and track your SARIF results",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Read SARIF 2.1.0 files from any number of tools (Semgrep, CodeQL, "
+                    "Bandit, SpotBugs, gosec, Trivy, ...), merge duplicates within and "
+                    "across tools, compare with an earlier run, and score each issue's "
+                    "priority and false-positive likelihood with the reasons. Offline; "
+                    "nothing is uploaded.",
+        epilog="outputs (in --out-dir): triage.json, report.md, report.html, triaged.sarif\n"
+               "exit codes: 0 no issue at/above --fail-on in scope, 1 at least one,\n"
+               "            2 bad input or usage (nothing written)\n"
+               "example:\n"
+               "  atb triage --sarif semgrep.sarif bandit.sarif --repo . \\\n"
+               "      --baseline last/triage.json --fail-on high --out-dir atb-out")
+    tg.add_argument("--sarif", nargs="+", action="extend", required=True, metavar="FILE",
+                    help="SARIF 2.1.0 file(s); .gz accepted; repeat or list several")
+    tg.add_argument("--repo", metavar="DIR",
+                    help="source checkout the SARIF refers to: used to resolve paths, read "
+                         "flagged lines for stable fingerprints and spot suppression "
+                         "comments (strongly recommended)")
+    tg.add_argument("--baseline", metavar="FILE",
+                    help="triage.json (or its directory) of an earlier run: issues are "
+                         "marked new/unchanged/updated, and missing ones reported absent")
+    tg.add_argument("--decisions", metavar="FILE",
+                    help="YAML/JSON list of {fingerprint, status: false-positive|"
+                         "accepted-risk, reason, expires?}; matched issues skip the gate")
+    tg.add_argument("--kev", metavar="FILE",
+                    help="CISA KEV catalog JSON (downloaded by you); listed CVEs get "
+                         "higher priority")
+    tg.add_argument("--out-dir", default="atb-triage", metavar="DIR",
+                    help="output directory (default: atb-triage)")
+    tg.add_argument("--fail-on", default="never",
+                    choices=["never", "critical", "high", "medium", "low", "info"],
+                    help="exit 1 if an undecided issue in scope has this priority or "
+                         "higher (default: never)")
+    tg.add_argument("--fail-scope", choices=["new", "all"],
+                    help="issues the gate looks at (default: new with --baseline, else all)")
+    tg.add_argument("--window", type=int, default=3,
+                    help="max line distance for merging results of different tools "
+                         "(default 3)")
+    tg.add_argument("--top", type=int, default=50,
+                    help="issues listed in the reports (all are in JSON/SARIF; default 50)")
+    tg.add_argument("--format", default="json,md,html,sarif",
+                    help="comma-separated outputs: json,md,html,sarif (default: all)")
+    tg.add_argument("--strip-prefix", action="append", metavar="PATH",
+                    help="absolute path prefix to remove from SARIF URIs, e.g. the "
+                         "container mount /src (repeatable)")
+    tg.add_argument("--category", default="atb-triage",
+                    help="SARIF automationDetails.id (GitHub code scanning category)")
+    tg.add_argument("--sarif-schema", metavar="FILE",
+                    help="OASIS SARIF 2.1.0 JSON schema; validate triaged.sarif against it")
+    tg.add_argument("-q", "--quiet", action="store_true", help="no summary on stdout")
+    tg.set_defaults(func=_cmd_triage)
 
     an = sub.add_parser("annotate", help="human annotation tooling (labels are not made here)")
     ansub = an.add_subparsers(dest="annotate_cmd", required=True)
