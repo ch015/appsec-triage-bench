@@ -17,8 +17,8 @@ to download the sources, the tools, the Trivy DB, Maven dependencies for the Jav
 and Go modules for gosec.
 
 **Run:** 2026-12-02/03 on the development machine (macOS, Apple silicon; Rancher Desktop
-moby VM, arm64). Re-run from a fresh clone for the v0.3 release check; that run's numbers
-are in the README ("실사용 검증"). Trivy DB `UpdatedAt` 2026-12-02T12:55:38Z (SCA results
+moby VM, arm64). The release check re-ran the script from a fresh clone (2026-12-03,
+README "검증 기록") and got the same numbers in every row below. Trivy DB `UpdatedAt` 2026-12-02T12:55:38Z (SCA results
 depend on the DB date).
 
 ## Targets and tools
@@ -84,9 +84,10 @@ another file is not tracked).
   this project's automation (docs/annotation-guide.md). On benchmark data with ground
   truth, the FP likelihood without a team's own decisions is no better than chance
   (docs/triage.md).
-- **SCA caveat:** Trivy ran offline (`--offline-scan`). For Maven it then cannot fetch
-  parent POMs, so `0` results for commons-text is not evidence that its dependencies are
-  free of known vulnerabilities.
+- **SCA caveat:** Trivy ran offline (`--offline-scan`, no Maven Central lookups). A
+  verbose run showed it analysed commons-text's `pom.xml` and found 0. Dependency
+  versions that only resolve through remote POMs are not seen offline, so this `0` is not
+  evidence that the project's dependencies are free of known vulnerabilities.
 - **Own rules:** the Python and Go Semgrep rules were written for this release (MIT) and
   are small. On commons-text the own Java rules (written for servlets) found nothing.
 - **Disclosure:** the high-priority items are public CVEs in pinned dependencies,

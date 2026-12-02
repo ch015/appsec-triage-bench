@@ -161,7 +161,7 @@ Apple M-series laptop, Python 3.12, one process, 2026-12-02:
 | results | SARIF size | issues | first run | with `--baseline` (all unchanged) | peak memory (both runs, one process) |
 |---|---|---|---|---|---|
 | 20,000 | 4.9 MB | 15,451 | 4.3 s (4,600/s) | 6.5 s (3,100/s) | 0.5 GB |
-| 100,000 | 24.8 MB | 71,661 | 12.3 s (8,100/s) | 21.7 s (4,600/s) | 2.0 GB |
+| 100,000 | 24.8 MB | 71,661 | 12.3 s (8,100/s) | 21.7 s (4,600/s); 32.6 s in the release check | 2.0 GB (1.9 GB in the release check) |
 
 Memory grows with the input (everything is held in memory); plan about 2 GB per
 100,000 results. Real projects in the validation took under 0.3 s each.

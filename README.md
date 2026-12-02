@@ -61,7 +61,7 @@ gate --fail-on high (new): 4 breaching -> exit 1
 | 점수 | 우선순위와 오탐 가능성. 손으로 정한 가중치이고 학습 모델이 아니다. 모든 신호와 기여량을 기록한다 |
 | 출력 | `triage.json`(스키마 있음), `report.md`, `report.html`(스크립트와 외부 자원 없음, 단일 파일), `triaged.sarif`(GitHub 업로드 제약 검사를 통과해야 함) |
 | 종료 코드 | 0 통과, 1 `--fail-on` 이상인 이슈 있음(기준선이 있으면 새 이슈만), 2 입력·사용 오류 |
-| 처리량 | 합성 10만 건(SARIF 24.8 MB): 12.3초(약 8,100건/초), 기준선 비교 포함 21.7초, 최대 메모리 약 2 GB. 실제 저장소 6회는 각 0.3초 미만이다(Apple 실리콘, Python 3.12, `scripts/triage_throughput.py`) |
+| 처리량 | 합성 10만 건(SARIF 24.8 MB): 12.3~12.4초(약 8,100건/초), 기준선 비교 포함 21.7~32.6초, 최대 메모리 약 2 GB. 실제 저장소 6회는 각 0.3초 미만이다(Apple 실리콘, Python 3.12, `scripts/triage_throughput.py`) |
 
 **점수가 얼마나 맞는가.** 정답이 있는 OWASP Benchmark로 쟀다.
 - 내 판정 없이 쓰면 오탐 가능성은 실제 결과와 오탐을 **구분하지 못한다**. AUC는 BenchmarkJava+SpotBugs 0.50, BenchmarkPython+Bandit 0.53이다. 벤치마크에는 테스트 코드, 벤더 코드, 억제 주석 같은 맥락 신호가 없기 때문이다.
@@ -176,9 +176,9 @@ uv run atb t1 run experiments/v0.2-t1-semgrep.yaml
 
 | 데이터 + 도구 | 평가 결과 / 클러스터 | fp-rule-prior J (바닥값) | fp-feat-lr J (바닥값) | 최근접 이웃 J | AP: rk-random / rk-level / fp-feat-lr |
 |---|---|---|---|---|---|
-| BenchmarkJava + Semgrep CE (자체 규칙) | 830 / 131 | 0.333 (0.290) | 0.458 (0.456) | 0.293 | 약 0.74 / 0.717 / 0.934 |
+| BenchmarkJava + Semgrep CE (자체 규칙) | 830 / 131 | 0.333 (0.290) | 0.458 (0.456) | 0.293 | 약 0.74~0.75 / 0.717~0.720 / 0.934 |
 | BenchmarkJava + SpotBugs 4.10.5 + FSB 1.14.0 | 1,247 / 143 | 0.299 (0.329) | 0.568 (0.566) | 0.293 | 0.671 / 0.671 / 0.936 |
-| BenchmarkPython + Bandit 1.9.4 | 201 / 45 | 0.501 (0.396) | 0.534 (0.534) | −0.004 | 0.597 / 0.701 / 0.890 |
+| BenchmarkPython + Bandit 1.9.4 | 201 / 45 | 0.501 (0.396) | 0.534 (0.534) | −0.004 | 0.597~0.600 / 0.701 / 0.890 |
 
 - 세 경우 모두 `fp-feat-lr`의 J는 도구 정보 0인 대조군과 거의 같다. 해석은 **"이 기준선은 범주(CWE) 정보와 코드 유사도 위에 도구 고유 정보를 거의 더하지 못한다"**이다.
 - 대조군도 결과의 CWE는 남기므로 바닥값에는 범주별 TP 비율이라는 정당한 신호가 들어 있다.
@@ -241,7 +241,22 @@ uv run atb t1 run experiments/v0.2-t1-semgrep.yaml
 
 ## 검증 기록 (v0.3 새 clone)
 
-v0.3 커밋에서 새 clone을 받아 README 명령 그대로 실행한 기록이다(아래 갱신).
+2026-12-03 00:40~01:29, 커밋 `31bb1d2`(문서·워크플로 수정 전 마지막 코드 커밋)를 로컬 저장소에서 새로 clone해 README 명령 그대로 실행했다. GitHub 원격에서는 받지 않았다(push 전). docker 단계는 공용 잠금으로 한 번에 하나씩 돌렸고, 다른 작업의 잠금을 기다린 시간이 포함되어 있다.
+
+| 단계 | 결과 |
+|---|---|
+| `uv tool install <clone>` → `atb --version` | `atb 0.3.0`, 의존성 7개 설치. 모든 하위 명령 `--help` 정상 |
+| `uv sync --locked`, `ruff check`, `uv run pytest` | 린트 통과, **148 passed, 1 deselected**(네트워크 테스트) 98.7초 |
+| 합성 샘플 3개 | 모두 exit 0 |
+| "내 데이터로 써 보기"(이 저장소 코드에 Bandit 1.9.4 → `atb triage` → 기준선 재실행) | 427건 → 427 이슈. 재실행 시 unchanged 427, `--fail-on high` exit 0 |
+| `scripts/real_world_validation.sh` | 6개 트리아지 모두 위 "실사용 검증" 표와 같은 수(결과, 이슈, 병합, 기준선 상태, 종료 코드). 스캔은 각각 0~12초, Maven 빌드 33·41초, 잠금 대기 포함 1,923초 |
+| 벤치마크 Semgrep(Java), SpotBugs(Java), Bandit(Python), T1 | 위 표와 같은 J·바닥값·AP, T1 0.146/0.705/0.966/0.849. 동점이 있는 `rk-random`·`rk-level`만 설치별 솔트에 따라 소수 셋째 자리가 다르다(예: Semgrep rk-level 0.720, Bandit rk-random 0.600). 스캔: Semgrep 97초, SpotBugs 105초, Bandit 15초 |
+| 점수 AUC(`scripts/eval_triage_scores.py`) | 0.500 / 0.523, dev 판정 이력 포함 0.717 / 0.852 (docs/triage.md와 같음) |
+| 처리량 10만 건 | 12.4초(8,059건/초), 기준선 비교 32.6초(앞서 21.7초. 같은 기기에서도 흔들린다), 최대 메모리 1.9 GB |
+| `gitleaks git` | 53 커밋, **no leaks found** |
+| clone `git status` / 남은 `atb-*` 컨테이너 | 깨끗함 / 없음 |
+
+CodeQL 스캔은 이번 검증에서 다시 돌리지 않았다(v0.2에서 바뀌지 않았고 로컬 층 전용).
 
 ## 데이터, 도구, 라이선스
 
