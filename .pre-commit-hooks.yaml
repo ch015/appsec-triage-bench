@@ -1,0 +1,15 @@
+# pre-commit hook definition (https://pre-commit.com). Use from your project's
+# .pre-commit-config.yaml; see docs/ci.md. The hook only reads SARIF files your scanners
+# already wrote; it does not run scanners and needs no network once installed.
+- id: atb-triage
+  name: atb triage (SAST/SCA SARIF gate)
+  description: De-duplicate and prioritise SARIF results; fail on new high-priority issues.
+  entry: atb triage
+  language: python
+  pass_filenames: false
+  always_run: true
+  require_serial: true
+  # Set at least --sarif in your config, e.g.
+  #   args: [--sarif, .atb/bandit.sarif, --repo, ., --baseline, .atb/baseline.json,
+  #          --fail-on, high, --out-dir, .atb/out, -q]
+  args: []
