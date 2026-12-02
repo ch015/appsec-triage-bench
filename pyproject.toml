@@ -34,6 +34,12 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/appsec_triage_bench"]
 
+# Tool specs and own rules travel with the CLI, so `atb scan --tree` and
+# `atb tools fetch` also work after `uv tool install` (outside a clone).
+[tool.hatch.build.targets.wheel.force-include]
+"specs/tools" = "appsec_triage_bench/_data/specs/tools"
+"rules" = "appsec_triage_bench/_data/rules"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["network: downloads public data; deselected by default (run with -m network)"]

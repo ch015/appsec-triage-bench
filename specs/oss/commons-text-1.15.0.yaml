@@ -1,0 +1,22 @@
+# apache/commons-text 1.15.0 (Java), Apache-2.0. Real-world validation target (docs/real-world-validation.md).
+# Downloaded by `atb fetch` into data/ (git-ignored) and verified; never committed.
+name: oss-commons-text-1.15.0
+version: "1.15.0"
+license: Apache-2.0
+redistribute: false
+homepage: https://github.com/apache/commons-text
+pinned_on: "2026-12-02"
+source:
+  kind: tar.gz
+  url: https://codeload.github.com/apache/commons-text/tar.gz/04e937470d3679cc163df85d82d5b6d2e3e71128
+  commit: 04e937470d3679cc163df85d82d5b6d2e3e71128   # tag 1.15.0
+  sha256: 5cb8c2b998f877f4b6699ec446f93c73b9e73a72c40b75f1d128e8c52f73a1e8
+  strip_components: 1
+verify:
+  files:
+    LICENSE.txt: b1d2870f1a00e4d7f56576e5f0870cba109e041f8af66866cf5b499478e654e7
+  trees:
+    .:
+      glob: "**/*"
+      files: 270
+      sha256: ad3538fba905e82f8839d4e63e8d2dcc23b4445b97c749bc21c081539560a877

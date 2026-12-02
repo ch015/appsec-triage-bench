@@ -158,13 +158,23 @@ def resolve_go_modules(tree: Path, spec_path: str, data_dir: str) -> dict[str, A
         raise ScanError(f"{tree}: no go.mod")
     mod = _gomod(data_dir, tree)
     mod.mkdir(parents=True, exist_ok=True)
+    # The go command may want to touch go.sum; give it a copy of go.mod/go.sum only, so
+    # the user's checkout is never written to.
+    work = mod.parent / f"{mod.name}.modfiles"
+    if work.exists():
+        rmtree_force(work)
+    work.mkdir(parents=True)
+    for f in ("go.mod", "go.sum", "go.work", "go.work.sum"):
+        if (tree / f).is_file():
+            shutil.copyfile(tree / f, work / f)
     info = run_container(ContainerRun(
         image=spec["image"], network=True, workdir="/src",
-        mounts=[Mount(tree, "/src"), Mount(mod, "/gomod", False)],
+        mounts=[Mount(work, "/src", False), Mount(mod, "/gomod", False)],
         env={"GOMODCACHE": "/gomod", "GOCACHE": "/tmp/gocache", "GOTOOLCHAIN": "local",
-             "GOFLAGS": "-mod=readonly"},
-        command=["go", "mod", "download", "all"]),
+             "GOFLAGS": "-mod=mod"},
+        command=["go", "mod", "download"]),
         timeout_s=FETCH_TIMEOUT_S, log_path=mod.parent / f"{mod.name}.download.log")
+    rmtree_force(work)
     files = sum(1 for p in mod.rglob("*") if p.is_file())
     return {"modules_dir": str(mod), "files": files, "download": info}
 
@@ -188,6 +198,42 @@ def scan_gosec(tree: Path, out_sarif: Path, spec_path: str, data_dir: str,
         timeout_s=SCAN_TIMEOUT_S, log_path=out_sarif.with_suffix(".log"))
     return _record(out_sarif, spec, {"scan": info, "binary_sha256": sha256_file(binary),
                                      **(provenance or {})})
+
+
+# ---------------------------------------------------------------- Maven build (SpotBugs input)
+def build_maven(tree: Path, data_dir: str, spec_path: str) -> dict[str, Any]:
+    """Compile a Maven project so SpotBugs has bytecode (network: Maven Central).
+
+    The tree is copied first (the user's checkout is never written to), built with
+    ``mvn -DskipTests compile`` in the pinned Maven image, and its compile-scope jars are
+    copied next to it for SpotBugs' auxiliary classpath."""
+    spec = load_tool_spec(spec_path)
+    if not (tree / "pom.xml").is_file():
+        raise ScanError(f"{tree}: no pom.xml")
+    base = Path(data_dir) / "tools" / "builds" / tree.resolve().name
+    copy, m2, jars = base / "src", base / "m2", base / "jars"
+    if copy.exists():
+        rmtree_force(copy)
+    shutil.copytree(tree, copy, symlinks=True)
+    m2.mkdir(parents=True, exist_ok=True)
+    if jars.exists():
+        rmtree_force(jars)
+    jars.mkdir(parents=True)
+    info = run_container(ContainerRun(
+        image=spec["image"], network=True, workdir="/proj",
+        mounts=[Mount(copy, "/proj", False), Mount(m2, "/m2", False),
+                Mount(jars, "/jars", False)],
+        command=["mvn", "-B", "-q", "-Dmaven.repo.local=/m2", "-DskipTests",
+                 "-Drat.skip=true", "-Danimal.sniffer.skip=true", "-Djapicmp.skip=true",
+                 "compile", "dependency:copy-dependencies", "-DincludeScope=compile",
+                 "-DoutputDirectory=/jars"]),
+        timeout_s=FETCH_TIMEOUT_S, log_path=base / "build.log")
+    classes = copy / "target" / "classes"
+    n = sum(1 for _ in classes.rglob("*.class")) if classes.is_dir() else 0
+    if not n:
+        raise ScanError(f"the build produced no classes under {classes}")
+    return {"tree": str(copy), "classes": "target/classes", "class_files": n,
+            "aux_jars": str(jars), "build": info}
 
 
 # ---------------------------------------------------------------- SpotBugs + FSB

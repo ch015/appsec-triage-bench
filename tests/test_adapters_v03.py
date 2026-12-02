@@ -90,7 +90,10 @@ def test_gosec_needs_modules_and_runs_without_proxy(repo_root, tmp_path, docker)
     with pytest.raises(ScanError, match="atb deps resolve --go"):
         adapters.scan_gosec(tree, out, "specs/tools/gosec.yaml", str(data))
     adapters.resolve_go_modules(tree, "specs/tools/gosec.yaml", str(data))
-    assert "--network none" not in _calls(docker)[-1]  # module download uses the network
+    dl = _calls(docker)[-1]
+    assert "--network none" not in dl  # module download uses the network
+    assert f"{tree.resolve()}:" not in dl  # ...on a copy of go.mod/go.sum, never the tree
+    assert ".modfiles:/src" in dl and "go mod download" in dl
     adapters.scan_gosec(tree, out, "specs/tools/gosec.yaml", str(data))
     scan = _calls(docker)[-1]
     assert "--network none" in scan and "GOPROXY=off" in scan and "-no-fail" in scan
@@ -161,3 +164,19 @@ def test_scan_cli_requires_a_target(repo_root, capsys):
 
     assert main(["scan", "--tool", "bandit", "--out", "x.sarif"]) == 2
     assert "--tree" in capsys.readouterr().err
+
+
+def test_maven_build_works_on_a_copy_and_needs_classes(repo_root, tmp_path, docker):
+    tree = tmp_path / "proj"
+    tree.mkdir()
+    with pytest.raises(ScanError, match="no pom.xml"):
+        adapters.build_maven(tree, str(tmp_path / "data"),
+                             "specs/tools/maven-deps-benchmark-java.yaml")
+    (tree / "pom.xml").write_text("<project/>")
+    with pytest.raises(ScanError, match="no classes"):
+        adapters.build_maven(tree, str(tmp_path / "data"),
+                             "specs/tools/maven-deps-benchmark-java.yaml")
+    call = _calls(docker)[-1]
+    assert "--network none" not in call and "compile" in call
+    assert f"{tree.resolve()}:" not in call  # the user's checkout is not mounted
+    assert (tmp_path / "data" / "tools" / "builds" / "proj" / "src" / "pom.xml").is_file()

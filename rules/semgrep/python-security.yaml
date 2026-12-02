@@ -1,0 +1,215 @@
+# appsec-triage-bench own Semgrep rules for Python (MIT, see LICENSE).
+#
+# Written for this project from the Python standard-library and Flask/requests/PyYAML
+# documentation and public CWE descriptions only (DESIGN §4.5-7). Nothing here is copied
+# or derived from the Semgrep Registry, Bandit or any other rule set. The author has
+# seen OWASP BenchmarkPython, so results on it carry that bias (DESIGN §12). Taint rules
+# are intraprocedural in Semgrep CE.
+
+rules:
+  - id: atb.python.cmdi.shell-true
+    languages: [python]
+    severity: ERROR
+    message: A subprocess is started through the shell
+    metadata: {cwe: ["CWE-78: OS Command Injection"], category: security, confidence: MEDIUM}
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.$F(..., shell=True, ...)
+          - pattern: os.system($X)
+          - pattern: os.popen($X, ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...", ...)
+
+  - id: atb.python.cmdi.taint
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data reaches a process command line
+    metadata: {cwe: ["CWE-78: OS Command Injection"], category: security, confidence: HIGH}
+    pattern-sources: &py_sources
+      - pattern: flask.request.$ATTR
+      - pattern: request.$ATTR
+    pattern-sinks:
+      - pattern: subprocess.$F(...)
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+
+  - id: atb.python.codeinj.eval
+    languages: [python]
+    severity: ERROR
+    message: eval/exec on a non-constant value
+    metadata: {cwe: ["CWE-94: Code Injection"], category: security, confidence: MEDIUM}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
+
+  - id: atb.python.deser.pickle
+    languages: [python]
+    severity: ERROR
+    message: Data is deserialised with pickle/marshal, which can run code
+    metadata: {cwe: ["CWE-502: Deserialization of Untrusted Data"], category: security,
+               confidence: MEDIUM}
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: marshal.loads(...)
+      - pattern: jsonpickle.decode(...)
+
+  - id: atb.python.deser.yaml-load
+    languages: [python]
+    severity: ERROR
+    message: yaml.load without a safe loader can construct arbitrary objects
+    metadata: {cwe: ["CWE-502: Deserialization of Untrusted Data"], category: security,
+               confidence: HIGH}
+    pattern-either:
+      - pattern: yaml.unsafe_load(...)
+      - pattern: yaml.load(..., Loader=yaml.Loader, ...)
+      - pattern: yaml.load(..., Loader=yaml.UnsafeLoader, ...)
+      - pattern: yaml.load(..., Loader=yaml.FullLoader, ...)
+      - pattern: yaml.load($X)
+
+  - id: atb.python.hash.weak
+    languages: [python]
+    severity: WARNING
+    message: MD5/SHA-1 used where a strong hash may be needed
+    metadata: {cwe: ["CWE-328: Use of Weak Hash"], category: security, confidence: MEDIUM}
+    patterns:
+      - pattern-either:
+          - pattern: hashlib.md5(...)
+          - pattern: hashlib.sha1(...)
+          - pattern: hashlib.new("md5", ...)
+          - pattern: hashlib.new("sha1", ...)
+          - pattern: hashlib.new("MD5", ...)
+          - pattern: hashlib.new("SHA1", ...)
+      - pattern-not: hashlib.$H(..., usedforsecurity=False, ...)
+
+  - id: atb.python.random.insecure
+    languages: [python]
+    severity: WARNING
+    message: The random module is not suitable for security values
+    metadata: {cwe: ["CWE-330: Use of Insufficiently Random Values"], category: security,
+               confidence: LOW}
+    pattern-either:
+      - pattern: random.random()
+      - pattern: random.randint(...)
+      - pattern: random.randrange(...)
+      - pattern: random.choice(...)
+      - pattern: random.choices(...)
+      - pattern: random.getrandbits(...)
+      - pattern: random.uniform(...)
+      - pattern: random.shuffle(...)
+
+  - id: atb.python.tls.verify-false
+    languages: [python]
+    severity: ERROR
+    message: TLS certificate verification is turned off
+    metadata: {cwe: ["CWE-295: Improper Certificate Validation"], category: security,
+               confidence: HIGH}
+    pattern-either:
+      - pattern: requests.$M(..., verify=False, ...)
+      - pattern: httpx.$M(..., verify=False, ...)
+      - pattern: ssl._create_unverified_context(...)
+
+  - id: atb.python.flask.debug
+    languages: [python]
+    severity: WARNING
+    message: Flask debug mode exposes an interactive debugger
+    metadata: {cwe: ["CWE-489: Active Debug Code"], category: security, confidence: MEDIUM}
+    pattern: $APP.run(..., debug=True, ...)
+
+  - id: atb.python.sqli.string-built
+    languages: [python]
+    severity: ERROR
+    message: SQL text is built from a non-constant string
+    metadata: {cwe: ["CWE-89: SQL Injection"], category: security, confidence: MEDIUM}
+    pattern-either:
+      - pattern: $C.execute(f"...", ...)
+      - pattern: $C.execute("..." % $X, ...)
+      - pattern: $C.execute("..." + $X, ...)
+      - pattern: $C.execute("...".format(...), ...)
+      - pattern: $C.executescript(f"...", ...)
+      - pattern: $C.executescript("..." + $X, ...)
+
+  - id: atb.python.xxe.stdlib-parser
+    languages: [python]
+    severity: WARNING
+    message: XML parsed with a standard-library or lxml parser that may resolve entities
+    metadata: {cwe: ["CWE-611: XML External Entity Reference"], category: security,
+               confidence: LOW}
+    pattern-either:
+      - pattern: xml.etree.ElementTree.parse(...)
+      - pattern: xml.etree.ElementTree.fromstring(...)
+      - pattern: xml.dom.minidom.parse(...)
+      - pattern: xml.dom.minidom.parseString(...)
+      - pattern: xml.sax.make_parser(...)
+      - pattern: xml.sax.parseString(...)
+      - pattern: lxml.etree.fromstring(...)
+      - pattern: lxml.etree.parse(...)
+
+  - id: atb.python.tmp.mktemp
+    languages: [python]
+    severity: WARNING
+    message: tempfile.mktemp is race-prone; use mkstemp or NamedTemporaryFile
+    metadata: {cwe: ["CWE-377: Insecure Temporary File"], category: security,
+               confidence: HIGH}
+    pattern: tempfile.mktemp(...)
+
+  - id: atb.python.path.taint
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data reaches a file path
+    metadata: {cwe: ["CWE-22: Path Traversal"], category: security, confidence: HIGH}
+    pattern-sources: *py_sources
+    pattern-sinks:
+      - pattern: open(...)
+      - pattern: codecs.open(...)
+      - pattern: pathlib.Path(...)
+      - pattern: os.path.join(...)
+
+  - id: atb.python.redirect.taint
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: Request data decides a redirect target
+    metadata: {cwe: ["CWE-601: Open Redirect"], category: security, confidence: MEDIUM}
+    pattern-sources: *py_sources
+    pattern-sinks:
+      - pattern: redirect(...)
+      - pattern: flask.redirect(...)
+
+  - id: atb.python.xpath.taint
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data reaches an XPath query
+    metadata: {cwe: ["CWE-643: XPath Injection"], category: security, confidence: HIGH}
+    pattern-sources: *py_sources
+    pattern-sinks:
+      - pattern: $X.xpath(...)
+
+  - id: atb.python.ldap.taint
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data reaches an LDAP search
+    metadata: {cwe: ["CWE-90: LDAP Injection"], category: security, confidence: MEDIUM}
+    pattern-sources: *py_sources
+    pattern-sinks:
+      - pattern: $C.search(...)
+      - pattern: $C.search_s(...)
+
+  - id: atb.python.cookie.not-secure
+    languages: [python]
+    severity: WARNING
+    message: A cookie is set without the Secure flag
+    metadata: {cwe: ["CWE-614: Sensitive Cookie Without Secure Flag"], category: security,
+               confidence: MEDIUM}
+    pattern-either:
+      - pattern: $R.set_cookie(..., secure=False, ...)
+      - patterns:
+          - pattern: $R.set_cookie(...)
+          - pattern-not: $R.set_cookie(..., secure=$S, ...)

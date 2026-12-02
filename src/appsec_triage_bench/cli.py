@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -129,10 +130,22 @@ def _cmd_methods(_: argparse.Namespace) -> int:
     return 0
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+def _resource_root() -> Path:
+    """The clone this runs from (specs/, rules/ next to src/), else the copies of
+    specs/tools and rules packaged into the wheel (``uv tool install``)."""
+    here = Path(__file__).resolve()
+    repo = here.parents[2]
+    return repo if (repo / "specs" / "tools").is_dir() else here.parent / "_data"
 
 
-TOOL_SPECS = {"semgrep": "specs/tools/semgrep-ce.yaml", "codeql": "specs/tools/codeql-cli.yaml",
+REPO_ROOT = _resource_root()
+# Tool installs, downloads and caches. A clone uses ./data; an installed CLI can point
+# this anywhere with ATB_DATA_DIR (e.g. ~/.cache/atb) to keep it out of your project.
+DATA_DIR = os.environ.get("ATB_DATA_DIR", "data")
+
+
+TOOL_SPECS = {"maven": "specs/tools/maven-deps-benchmark-java.yaml",
+              "semgrep": "specs/tools/semgrep-ce.yaml", "codeql": "specs/tools/codeql-cli.yaml",
               "bandit": "specs/tools/bandit.yaml", "trivy": "specs/tools/trivy.yaml",
               "gosec": "specs/tools/gosec.yaml", "spotbugs": "specs/tools/spotbugs.yaml"}
 
@@ -170,14 +183,19 @@ def _cmd_deps(a: argparse.Namespace) -> int:
     from .scan.adapters import resolve_go_modules
     from .scan.tools import resolve_deps
 
-    if bool(a.dataset) == bool(a.go):
-        raise ValueError("give exactly one of --dataset (Maven, for CodeQL/SpotBugs) or "
-                         "--go DIR (Go modules, for gosec)")
-    if a.go:
+    if sum(bool(x) for x in (a.dataset, a.go, a.maven_build)) != 1:
+        raise ValueError("give exactly one of --dataset (Maven, for CodeQL/SpotBugs), "
+                         "--go DIR (Go modules, for gosec) or --maven-build DIR (compile a "
+                         "Maven project for SpotBugs)")
+    if a.maven_build:
+        from .scan.adapters import build_maven
+
+        rep = build_maven(Path(a.maven_build), a.data_dir, _spec("maven", a.spec))
+    elif a.go:
         rep = resolve_go_modules(Path(a.go), _spec("gosec", None), a.data_dir)
     else:
         ds = load_dataset(a.dataset, a.data_dir)
-        rep = resolve_deps(ds, a.spec, a.data_dir, write_lock=a.write_lock)
+        rep = resolve_deps(ds, _spec("maven", a.spec), a.data_dir, write_lock=a.write_lock)
     print(json.dumps(rep, indent=2))
     return 0
 
@@ -282,7 +300,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     f = sub.add_parser("fetch", help="download a pinned dataset/standard and verify sha256")
     f.add_argument("spec")
-    f.add_argument("--data-dir", default="data")
+    f.add_argument("--data-dir", default=DATA_DIR)
     f.add_argument("--allow-archive-drift", action="store_true",
                    help="accept a re-compressed archive if all file/tree hashes still match")
     f.add_argument("--force", action="store_true")
@@ -290,7 +308,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     v = sub.add_parser("verify", help="re-check sha256 of an already fetched dataset")
     v.add_argument("spec")
-    v.add_argument("--data-dir", default="data")
+    v.add_argument("--data-dir", default=DATA_DIR)
     v.set_defaults(func=_cmd_verify)
 
     n = sub.add_parser("normalize", help="SARIF 2.1.0 → findings JSONL")
@@ -304,7 +322,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dataset", required=True)
     s.add_argument("--spec", required=True)
     s.add_argument("--out", required=True)
-    s.add_argument("--data-dir", default="data")
+    s.add_argument("--data-dir", default=DATA_DIR)
     s.set_defaults(func=_cmd_sanitize)
 
     sp = sub.add_parser("split", help="template-group split with near-duplicate check")
@@ -318,7 +336,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--group-by", help="comma-separated signature fields, overrides the spec")
     sp.add_argument("--no-stratify", action="store_true",
                     help="do not stratify by label (the pre-review v0.1 rule)")
-    sp.add_argument("--data-dir", default="data")
+    sp.add_argument("--data-dir", default=DATA_DIR)
     sp.set_defaults(func=_cmd_split)
 
     e = sub.add_parser("export-public", help="SARIF → public profile + residue check")
@@ -345,12 +363,12 @@ def build_parser() -> argparse.ArgumentParser:
     t = sub.add_parser("tools", help="analysis tool binaries")
     tsub = t.add_subparsers(dest="tools_cmd", required=True)
     tf = tsub.add_parser("fetch", help="download/install a pinned analysis tool (network)")
-    tf.add_argument("--tool", choices=sorted(TOOL_SPECS.keys() - {"semgrep"}),
+    tf.add_argument("--tool", choices=sorted(TOOL_SPECS.keys() - {"semgrep", "maven"}),
                     default="codeql",
                     help="codeql: CLI bundle; bandit: pip --require-hashes; trivy: "
                          "vulnerability DB; gosec: go install; spotbugs: SpotBugs + FSB")
     tf.add_argument("--spec", help="tool spec (default: specs/tools/<tool>.yaml)")
-    tf.add_argument("--data-dir", default="data")
+    tf.add_argument("--data-dir", default=DATA_DIR)
     tf.set_defaults(func=_cmd_tools_fetch)
 
     d = sub.add_parser("deps", help="dataset build dependencies (for CodeQL types)")
@@ -361,14 +379,18 @@ def build_parser() -> argparse.ArgumentParser:
     dr.add_argument("--dataset")
     dr.add_argument("--go", metavar="DIR", help="Go module tree to download modules for "
                                                 "(gosec)")
-    dr.add_argument("--spec", default="specs/tools/maven-deps-benchmark-java.yaml")
+    dr.add_argument("--maven-build", metavar="DIR",
+                    help="copy a Maven project, compile it and collect its jars (SpotBugs "
+                         "input); prints the tree, classes and jar paths to scan")
+    dr.add_argument("--spec", help="Maven spec (default: "
+                                    "specs/tools/maven-deps-benchmark-java.yaml)")
     dr.add_argument("--write-lock", action="store_true")
-    dr.add_argument("--data-dir", default="data")
+    dr.add_argument("--data-dir", default=DATA_DIR)
     dr.set_defaults(func=_cmd_deps)
 
     sc = sub.add_parser("scan", help="run a pinned analysis tool in a local container "
                                      "(--network none) and write SARIF")
-    sc.add_argument("--tool", choices=sorted(TOOL_SPECS), required=True)
+    sc.add_argument("--tool", choices=sorted(TOOL_SPECS.keys() - {"maven"}), required=True)
     sc.add_argument("--dataset", help="benchmark dataset spec: scan its sanitised tree")
     sc.add_argument("--sanitize", help="sanitising spec (default: the dataset's)")
     sc.add_argument("--tree", help="scan this directory (your code, or a T1 tree)")
@@ -379,7 +401,7 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--aux-jars", help="spotbugs only: directory of dependency jars")
     sc.add_argument("--spec", help="tool spec (default: specs/tools/<tool>.yaml)")
     sc.add_argument("--out", required=True, help="SARIF file to write (+ .scan.json)")
-    sc.add_argument("--data-dir", default="data")
+    sc.add_argument("--data-dir", default=DATA_DIR)
     sc.set_defaults(func=_cmd_scan)
 
     t1 = sub.add_parser("t1", help="T1 de-duplication on constructed ground truth")
@@ -388,7 +410,7 @@ def build_parser() -> argparse.ArgumentParser:
     tp.add_argument("--dataset", required=True)
     tp.add_argument("--out-dir", required=True)
     tp.add_argument("--seed", type=int, default=20261130)
-    tp.add_argument("--data-dir", default="data")
+    tp.add_argument("--data-dir", default=DATA_DIR)
     tp.set_defaults(func=_cmd_t1_prepare)
     tr = t1sub.add_parser("run", help="score dd-* methods on scanned T1 trees")
     tr.add_argument("experiment")
@@ -403,7 +425,7 @@ def build_parser() -> argparse.ArgumentParser:
     asmp.add_argument("--out", required=True)
     asmp.add_argument("--n", type=int, default=100)
     asmp.add_argument("--seed", type=int, default=1)
-    asmp.add_argument("--data-dir", default="data")
+    asmp.add_argument("--data-dir", default=DATA_DIR)
     asmp.set_defaults(func=_cmd_annotate_sample)
     aag = ansub.add_parser("agreement", help="Cohen's kappa between two filled sheets")
     aag.add_argument("first")

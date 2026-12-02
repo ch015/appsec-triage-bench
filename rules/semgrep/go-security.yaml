@@ -1,0 +1,118 @@
+# appsec-triage-bench own Semgrep rules for Go (MIT, see LICENSE).
+#
+# Written for this project from the Go standard-library documentation and public CWE
+# descriptions only (DESIGN §4.5-7). Nothing here is copied or derived from the Semgrep
+# Registry, gosec or any other rule set.
+
+rules:
+  - id: atb.go.cmdi.exec-nonconstant
+    languages: [go]
+    severity: WARNING
+    message: A process is started with a non-constant program or shell command
+    metadata: {cwe: ["CWE-78: OS Command Injection"], category: security, confidence: LOW}
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: exec.Command($P, ...)
+              - pattern: exec.CommandContext($CTX, $P, ...)
+          - pattern-not: exec.Command("...", ...)
+          - pattern-not: exec.CommandContext($CTX, "...", ...)
+      - pattern: exec.Command("$SH", "-c", $CMD, ...)
+      - pattern: exec.CommandContext($CTX, "$SH", "-c", $CMD, ...)
+
+  - id: atb.go.hash.weak
+    languages: [go]
+    severity: WARNING
+    message: MD5/SHA-1 used where a strong hash may be needed
+    metadata: {cwe: ["CWE-328: Use of Weak Hash"], category: security, confidence: MEDIUM}
+    pattern-either:
+      - pattern: md5.New()
+      - pattern: md5.Sum(...)
+      - pattern: sha1.New()
+      - pattern: sha1.Sum(...)
+
+  - id: atb.go.random.math-rand
+    languages: [go]
+    severity: WARNING
+    message: math/rand is not suitable for security values
+    metadata: {cwe: ["CWE-338: Use of Cryptographically Weak PRNG"], category: security,
+               confidence: LOW}
+    patterns:
+      - pattern-inside: |
+          import "math/rand"
+          ...
+      - pattern-either:
+          - pattern: rand.Int()
+          - pattern: rand.Intn(...)
+          - pattern: rand.Int63()
+          - pattern: rand.Int31n(...)
+          - pattern: rand.Read(...)
+          - pattern: rand.Float64()
+
+  - id: atb.go.tls.skip-verify
+    languages: [go]
+    severity: ERROR
+    message: TLS certificate verification is turned off
+    metadata: {cwe: ["CWE-295: Improper Certificate Validation"], category: security,
+               confidence: HIGH}
+    pattern: "tls.Config{..., InsecureSkipVerify: true, ...}"
+
+  - id: atb.go.sqli.string-built
+    languages: [go]
+    severity: ERROR
+    message: SQL text is built with fmt.Sprintf or string concatenation
+    metadata: {cwe: ["CWE-89: SQL Injection"], category: security, confidence: MEDIUM}
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$Q(fmt.Sprintf(...), ...)
+          - pattern: $DB.$Q("..." + $X, ...)
+          - pattern: $DB.$Q($CTX, fmt.Sprintf(...), ...)
+          - pattern: $DB.$Q($CTX, "..." + $X, ...)
+      - metavariable-regex:
+          metavariable: $Q
+          regex: ^(Query|QueryRow|Exec|QueryContext|QueryRowContext|ExecContext)$
+
+  - id: atb.go.path.variable-open
+    languages: [go]
+    severity: WARNING
+    message: A file is opened with a non-constant path
+    metadata: {cwe: ["CWE-22: Path Traversal"], category: security, confidence: LOW}
+    patterns:
+      - pattern-either:
+          - pattern: os.Open($P)
+          - pattern: os.ReadFile($P)
+          - pattern: os.OpenFile($P, ...)
+      - pattern-not: os.Open("...")
+      - pattern-not: os.ReadFile("...")
+      - pattern-not: os.OpenFile("...", ...)
+
+  - id: atb.go.perm.loose-file-mode
+    languages: [go]
+    severity: WARNING
+    message: A file or directory is created with permissions wider than 0750/0640
+    metadata: {cwe: ["CWE-276: Incorrect Default Permissions"], category: security,
+               confidence: MEDIUM}
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: os.WriteFile($F, $D, $M)
+              - pattern: os.OpenFile($F, $FL, $M)
+              - pattern: os.Chmod($F, $M)
+          - metavariable-comparison:
+              metavariable: $M
+              comparison: $M > 0o640
+      - patterns:
+          - pattern-either:
+              - pattern: os.Mkdir($F, $M)
+              - pattern: os.MkdirAll($F, $M)
+          - metavariable-comparison:
+              metavariable: $M
+              comparison: $M > 0o750
+
+  - id: atb.go.unsafe.pointer
+    languages: [go]
+    severity: INFO
+    message: unsafe.Pointer bypasses Go's memory safety
+    metadata: {cwe: ["CWE-242: Use of Inherently Dangerous Function"], category: security,
+               confidence: HIGH}
+    pattern: unsafe.Pointer(...)

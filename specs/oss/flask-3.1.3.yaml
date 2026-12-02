@@ -1,0 +1,22 @@
+# pallets/flask 3.1.3 (Python), BSD-3-Clause. Real-world validation target (docs/real-world-validation.md).
+# Downloaded by `atb fetch` into data/ (git-ignored) and verified; never committed.
+name: oss-flask-3.1.3
+version: "3.1.3"
+license: BSD-3-Clause
+redistribute: false
+homepage: https://github.com/pallets/flask
+pinned_on: "2026-12-02"
+source:
+  kind: tar.gz
+  url: https://codeload.github.com/pallets/flask/tar.gz/22d924701a6ae2e4cd01e9a15bbaf3946094af65
+  commit: 22d924701a6ae2e4cd01e9a15bbaf3946094af65   # tag 3.1.3
+  sha256: f745d5ccfc1e5c4ccb7f543c501936c64b5ae922ef6153626b5e26ab799037cb
+  strip_components: 1
+verify:
+  files:
+    LICENSE.txt: 489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea
+  trees:
+    .:
+      glob: "**/*"
+      files: 235
+      sha256: 3298256b2f2f59f8f212bcb1f537dfd2ad6bff0acaff77a3f5834736b8a85ecc

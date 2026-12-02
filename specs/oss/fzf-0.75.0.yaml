@@ -1,0 +1,22 @@
+# junegunn/fzf v0.75.0 (Go), MIT. Real-world validation target (docs/real-world-validation.md).
+# Downloaded by `atb fetch` into data/ (git-ignored) and verified; never committed.
+name: oss-fzf-0.75.0
+version: "v0.75.0"
+license: MIT
+redistribute: false
+homepage: https://github.com/junegunn/fzf
+pinned_on: "2026-12-02"
+source:
+  kind: tar.gz
+  url: https://codeload.github.com/junegunn/fzf/tar.gz/c7bf2b8eea25952dd257a466c0afa72faae206fb
+  commit: c7bf2b8eea25952dd257a466c0afa72faae206fb   # tag v0.75.0
+  sha256: 35bf0c7d039089721804ae313c3cb0240ad2aa794486d972ef3c1afa0cf95300
+  strip_components: 1
+verify:
+  files:
+    LICENSE: a296f423c0d30ce3581435e78e7e36c5fe73984a882d8720c72e713b4593588b
+  trees:
+    .:
+      glob: "**/*"
+      files: 164
+      sha256: 0a80377718540d2c6e1254e37e00c84c0227fa5684fa39992b9db806f4448924
