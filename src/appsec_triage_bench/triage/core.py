@@ -82,12 +82,42 @@ TOOL_SEVERITY = {"CRITICAL": 9.5, "HIGH": 7.5, "ERROR": 7.0, "MEDIUM": 5.0,
                  "UNKNOWN": 4.0}
 
 
+# Tools that write the same SARIF level on every result (Ruff 0.17: "error" for all), so
+# the level says nothing about severity.
+UNIFORM_LEVEL_TOOLS = {"ruff"}
+
+
 def item_severity(it: Item) -> tuple[float, str]:
     if it.security_severity is not None:
         return it.security_severity, f"{it.tool} security-severity {it.security_severity:g}"
     if it.tool_severity in TOOL_SEVERITY:
         return TOOL_SEVERITY[it.tool_severity], f"{it.tool} severity {it.tool_severity}"
+    if it.tool.lower() in UNIFORM_LEVEL_TOOLS:
+        return 4.0, f"{it.tool} sets the same level on every result; severity unknown (4)"
     return LEVEL_SEVERITY.get(it.level, 4.0), f"SARIF level {it.level}"
+
+
+def _known_severity(it: Item) -> bool:
+    return (it.security_severity is not None or it.tool_severity in TOOL_SEVERITY
+            or it.tool.lower() not in UNIFORM_LEVEL_TOOLS)
+
+
+def issue_severity(members) -> tuple[float, str]:
+    """Highest member severity; a member whose severity is unknown counts only when no
+    member has a known one."""
+    known = [m for m in members if _known_severity(m.item)]
+    return max(item_severity(m.item) for m in (known or members))
+
+
+# Rule numbering shared between tools: Ruff's flake8-bandit rules S### are Bandit's
+# B### checks under the same number. Neither Ruff nor some Bandit rules carry a CWE that
+# would let them merge, so same-line results of equivalent rules merge directly.
+def rule_equivalence(tool: str, rule_id: str) -> str | None:
+    t = tool.lower()
+    m = re.fullmatch(r"([BS])(\d{3})", rule_id or "")
+    if m and ((t == "bandit" and m.group(1) == "B") or (t == "ruff" and m.group(1) == "S")):
+        return f"bandit-{m.group(2)}"
+    return None
 
 
 # ---------------------------------------------------------------- fingerprints
@@ -103,6 +133,7 @@ class Fingerprinted:
     line_text: str | None
     context: list[str]
     inline_suppression: bool
+    move_key: str | None = None   # same finding in a file with another directory
 
 
 def fingerprint_items(items: list[Item], resolver) -> dict[str, Fingerprinted]:
@@ -139,7 +170,11 @@ def fingerprint_items(items: list[Item], resolver) -> dict[str, Fingerprinted]:
             fp = FINGERPRINT_VERSION + ":" + sha256_text(
                 "\x1f".join(str(x) for x in (*k, seen[k])))[:32]
             exact[dup] = fp
-        out[it.key] = Fingerprinted(it, fp, basis, text, path_context(it.uri), inline)
+        mk = None
+        if it.uri and basis in ("line-text", "snippet"):
+            mk = "mv:" + sha256_text("\x1f".join(str(x) for x in (
+                it.kind, it.tool, it.rule_id, PurePosixPath(it.uri).name, norm, seen[k])))[:32]
+        out[it.key] = Fingerprinted(it, fp, basis, text, path_context(it.uri), inline, mk)
     return out
 
 
@@ -203,6 +238,16 @@ def group_items(fps: dict[str, Fingerprinted], window: int) -> list[list[str]]:
     for ks in sca.values():
         for k in ks[1:]:
             uf.union(ks[0], k)
+    same_line: dict[tuple, list[str]] = defaultdict(list)
+    for k in keys:
+        it = fps[k].item
+        eq = rule_equivalence(it.tool, it.rule_id)
+        if eq and it.uri and it.start_line is not None:
+            same_line[(it.uri, it.start_line, eq)].append(k)
+    for ks in same_line.values():
+        if len({fps[k].item.tool for k in ks}) > 1:
+            for k in ks[1:]:
+                uf.union(ks[0], k)
     for fs in by_uri.values():
         per_tool: dict[str, list[Fingerprinted]] = defaultdict(list)
         for f in sorted(fs, key=lambda f: (f.item.start_line, f.item.key)):
@@ -308,7 +353,7 @@ def fp_likelihood(members: list[Fingerprinted], kind: str,
 def priority(members: list[Fingerprinted], kind: str, p_fp: float,
              kev: set[str]) -> tuple[float, str, list[dict], float]:
     reasons: list[dict] = []
-    sev, why = max(item_severity(m.item) for m in members)
+    sev, why = issue_severity(members)
     base = sev * 10
     reasons.append({"signal": "severity", "effect": round(base, 2), "text": why})
     tools = sorted({m.item.tool for m in members})
@@ -398,6 +443,10 @@ class Issue:
     state_note: str | None = None
     decision: dict | None = None
     member_fps: list[str] = field(default_factory=list)
+    match: str | None = None              # how the baseline match was made
+    baseline_bucket: str | None = None
+    gate_new: bool = True                 # counted by a gate with scope "new"
+    gate_reason: str | None = None
 
 
 def build_issues(fps: dict[str, Fingerprinted], groups: list[list[str]],
@@ -407,7 +456,8 @@ def build_issues(fps: dict[str, Fingerprinted], groups: list[list[str]],
         members = [fps[k] for k in g]
         kind = Counter(m.item.kind for m in members).most_common(1)[0][0]
         # deterministic representative: highest severity, then names
-        rep = sorted(members, key=lambda m: (-item_severity(m.item)[0], m.item.tool,
+        rep = sorted(members, key=lambda m: (not _known_severity(m.item),
+                                             -item_severity(m.item)[0], m.item.tool,
                                              m.item.rule_id, m.item.uri or "",
                                              m.item.start_line or 0, m.item.key))[0]
         p, fp_r = fp_likelihood(members, kind)
@@ -440,6 +490,8 @@ def compare_baseline(issues: list[Issue], prev: list[dict], window: int = 3
         used.add(n)
         p = prev[n]
         i.baseline_issue = p.get("issue_id")
+        i.match = "fingerprint"
+        i.baseline_bucket = (p.get("priority") or {}).get("bucket")
         same = (sorted(p.get("member_fingerprints") or []) == i.member_fps
                 and p.get("severity") == i.severity)
         i.state = "unchanged" if same else "updated"
@@ -484,6 +536,8 @@ def compare_baseline(issues: list[Issue], prev: list[dict], window: int = 3
             used.add(best[1])
             p = prev[best[1]]
             i.baseline_issue = p.get("issue_id")
+            i.match = "line-changed"
+            i.baseline_bucket = (p.get("priority") or {}).get("bucket")
             i.state = "updated"
             i.state_note = ("same tool, rule and file within " f"{window} lines (after the "
                             "shift of other issues in the file), but the flagged line changed")
@@ -500,11 +554,56 @@ def compare_baseline(issues: list[Issue], prev: list[dict], window: int = 3
             i, p = cur[0], prev[olds[0]]
             used.add(olds[0])
             i.baseline_issue = p.get("issue_id")
+            i.match = "only-counterpart"
+            i.baseline_bucket = (p.get("priority") or {}).get("bucket")
             i.state = "updated"
             loc = p.get("location") or {}
             i.state_note = ("the only result of this tool and rule in the file before and "
                             f"after; moved from line {loc.get('start_line')} and changed")
+    # fourth pass: the file moved (e.g. requests/ → src/requests/): same tool, rule, file
+    # name and flagged line text in another directory.
+    by_move: dict[str, list[int]] = defaultdict(list)
+    for n, p in enumerate(prev):
+        if n not in used:
+            for mk in p.get("member_move_keys") or []:
+                by_move[mk].append(n)
+    for i in issues:
+        if i.baseline_issue is not None:
+            continue
+        hits = Counter(n for m in i.members if m.move_key
+                       for n in by_move.get(m.move_key, ()) if n not in used)
+        if not hits:
+            continue
+        n = sorted(hits.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+        p = prev[n]
+        old = (p.get("location") or {}).get("uri")
+        if old == i.rep.item.uri:
+            continue
+        used.add(n)
+        i.baseline_issue = p.get("issue_id")
+        i.match = "moved-file"
+        i.baseline_bucket = (p.get("priority") or {}).get("bucket")
+        i.state = "updated"
+        i.state_note = f"moved from {old} (same tool, rule, file name and line text)"
+    for i in issues:
+        set_gate_new(i)
     return [prev[n] for n in range(len(prev)) if n not in used]
+
+
+def set_gate_new(i: Issue) -> None:
+    """Whether a gate with scope "new" counts the issue (V-01). Besides new issues: a
+    match by line proximity (the flagged line changed, so it may be a different
+    finding), and any issue whose priority bucket went up since the baseline (higher
+    severity, a new KEV entry, another tool agreeing)."""
+    if i.baseline_issue is None:
+        i.gate_new, i.gate_reason = True, "new"
+    elif i.match in ("line-changed", "only-counterpart"):
+        i.gate_new, i.gate_reason = True, "matched by proximity only; the flagged line changed"
+    elif (i.baseline_bucket in BUCKET_ORDER
+          and BUCKET_ORDER.index(i.bucket) < BUCKET_ORDER.index(i.baseline_bucket)):
+        i.gate_new, i.gate_reason = True, f"priority rose from {i.baseline_bucket}"
+    else:
+        i.gate_new, i.gate_reason = False, None
 
 
 def rescore_with_history(issues: list[Issue], kev: set[str]) -> dict[tuple[str, str], Counter]:

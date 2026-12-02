@@ -3,56 +3,290 @@
   "$id": "https://github.com/ch015/appsec-triage-bench/schemas/triage.schema.json",
   "title": "atb triage output (format atb-triage/1)",
   "type": "object",
-  "required": ["format", "tool", "fingerprint_version", "settings", "inputs", "summary",
-               "gate", "issues", "absent", "warnings"],
+  "required": [
+    "format",
+    "tool",
+    "fingerprint_version",
+    "settings",
+    "inputs",
+    "summary",
+    "gate",
+    "issues",
+    "absent",
+    "warnings"
+  ],
   "properties": {
-    "format": {"const": "atb-triage/1"},
-    "tool": {"type": "object", "required": ["name", "version"]},
-    "fingerprint_version": {"const": "atb1"},
-    "settings": {"type": "object", "required": ["repo_given", "window", "fail_on", "fail_scope"]},
-    "inputs": {"type": "array", "items": {
-      "type": "object", "required": ["path", "sha256", "tools", "results"],
-      "properties": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}},
-    "summary": {"type": "object", "required": ["results", "issues", "merged_results",
-                                               "by_bucket", "baseline"]},
-    "gate": {"type": "object", "required": ["fail_on", "scope", "breaching", "exit_code"],
-             "properties": {"exit_code": {"enum": [0, 1]}}},
-    "issues": {"type": "array", "items": {"$ref": "#/$defs/issue"}},
-    "absent": {"type": "array", "items": {"type": "object",
-                                          "required": ["issue_id", "fingerprint"]}},
-    "warnings": {"type": "array", "items": {"type": "string"}}
+    "format": {
+      "const": "atb-triage/1"
+    },
+    "tool": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "fingerprint_version": {
+      "const": "atb1"
+    },
+    "settings": {
+      "type": "object",
+      "required": [
+        "repo_given",
+        "window",
+        "fail_on",
+        "fail_scope"
+      ]
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256",
+          "tools",
+          "results"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "results",
+        "issues",
+        "merged_results",
+        "by_bucket",
+        "baseline"
+      ]
+    },
+    "gate": {
+      "type": "object",
+      "required": [
+        "fail_on",
+        "scope",
+        "breaching",
+        "exit_code"
+      ],
+      "properties": {
+        "exit_code": {
+          "enum": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/issue"
+      }
+    },
+    "absent": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "issue_id",
+          "fingerprint"
+        ]
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
   },
   "$defs": {
-    "reason": {"type": "object", "required": ["signal", "effect", "text"],
-               "properties": {"signal": {"type": "string"}, "effect": {"type": "number"},
-                              "text": {"type": "string"}}},
+    "reason": {
+      "type": "object",
+      "required": [
+        "signal",
+        "effect",
+        "text"
+      ],
+      "properties": {
+        "signal": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
     "issue": {
       "type": "object",
-      "required": ["issue_id", "fingerprint", "member_fingerprints", "kind",
-                   "baseline_state", "priority", "fp_likelihood", "severity", "rule",
-                   "cwe", "location", "tools", "members", "decision"],
+      "required": [
+        "issue_id",
+        "fingerprint",
+        "member_fingerprints",
+        "kind",
+        "baseline_state",
+        "priority",
+        "fp_likelihood",
+        "severity",
+        "rule",
+        "cwe",
+        "location",
+        "tools",
+        "members",
+        "decision",
+        "gate_new"
+      ],
       "properties": {
-        "issue_id": {"type": "string", "pattern": "^I[0-9]{5,}$"},
-        "fingerprint": {"type": "string", "pattern": "^atb1:[0-9a-f]{32}$"},
-        "kind": {"enum": ["sast", "sca", "secret", "config"]},
-        "baseline_state": {"enum": ["new", "unchanged", "updated"]},
-        "priority": {"type": "object", "required": ["score", "bucket", "reasons"],
-                     "properties": {
-                       "score": {"type": "number", "minimum": 0, "maximum": 100},
-                       "bucket": {"enum": ["critical", "high", "medium", "low", "info"]},
-                       "reasons": {"type": "array", "items": {"$ref": "#/$defs/reason"}}}},
-        "fp_likelihood": {"type": "object", "required": ["score", "reasons"],
-                          "properties": {
-                            "score": {"type": "number", "minimum": 0, "maximum": 1},
-                            "reasons": {"type": "array",
-                                        "items": {"$ref": "#/$defs/reason"}}}},
-        "severity": {"type": "number", "minimum": 0, "maximum": 10},
-        "location": {"type": "object", "required": ["uri", "start_line", "path_status"]},
-        "decision": {"type": ["object", "null"]},
-        "members": {"type": "array", "minItems": 1, "items": {
+        "issue_id": {
+          "type": "string",
+          "pattern": "^I[0-9]{5,}$"
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^atb1:[0-9a-f]{32}$"
+        },
+        "kind": {
+          "enum": [
+            "sast",
+            "sca",
+            "secret",
+            "config"
+          ]
+        },
+        "baseline_state": {
+          "enum": [
+            "new",
+            "unchanged",
+            "updated"
+          ]
+        },
+        "priority": {
           "type": "object",
-          "required": ["tool", "rule_id", "fingerprint", "fingerprint_basis", "sarif"],
-          "properties": {"sarif": {"type": "object", "required": ["input", "run", "result"]}}}}
+          "required": [
+            "score",
+            "bucket",
+            "reasons"
+          ],
+          "properties": {
+            "score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "bucket": {
+              "enum": [
+                "critical",
+                "high",
+                "medium",
+                "low",
+                "info"
+              ]
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/reason"
+              }
+            }
+          }
+        },
+        "fp_likelihood": {
+          "type": "object",
+          "required": [
+            "score",
+            "reasons"
+          ],
+          "properties": {
+            "score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/reason"
+              }
+            }
+          }
+        },
+        "severity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "location": {
+          "type": "object",
+          "required": [
+            "uri",
+            "start_line",
+            "path_status"
+          ]
+        },
+        "decision": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "tool",
+              "rule_id",
+              "fingerprint",
+              "fingerprint_basis",
+              "sarif"
+            ],
+            "properties": {
+              "sarif": {
+                "type": "object",
+                "required": [
+                  "input",
+                  "run",
+                  "result"
+                ]
+              }
+            }
+          }
+        },
+        "gate_new": {
+          "type": "boolean"
+        },
+        "gate_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "baseline_match": {
+          "enum": [
+            null,
+            "fingerprint",
+            "line-changed",
+            "only-counterpart",
+            "moved-file"
+          ]
+        },
+        "member_move_keys": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^mv:[0-9a-f]{32}$"
+          }
+        }
       }
     }
   }

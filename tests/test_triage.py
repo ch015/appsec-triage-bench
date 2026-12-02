@@ -148,9 +148,10 @@ def test_baseline_states_follow_moved_changed_and_fixed_lines(tmp_path, repo):
     assert [a["rule"]["id"] for a in d2["absent"]] == ["GONE"]
     assert d2["summary"]["baseline"] == {"new": 1, "unchanged": 1, "updated": 1, "absent": 1}
     assert "moved from app/db.py:10" in by_rule(d2, "SQL")[0]["state_note"]
-    # gate scope defaults to new issues when a baseline is given
-    assert d2["gate"]["scope"] == "new" and d2["gate"]["breaching"] == [
-        by_rule(d2, "NEW")[0]["issue_id"]] and code == 1
+    # gate scope defaults to "new" with a baseline: new issues plus issues matched only
+    # by proximity (the HASH line was edited), not the unchanged SQL issue (V-01)
+    assert d2["gate"]["scope"] == "new" and sorted(d2["gate"]["breaching"]) == sorted(
+        [by_rule(d2, "NEW")[0]["issue_id"], by_rule(d2, "HASH")[0]["issue_id"]]) and code == 1
 
 
 def test_decisions_skip_the_gate_and_expire(tmp_path, repo):

@@ -27,6 +27,7 @@ from .core import (
     group_items,
     parse_decisions,
     rescore_with_history,
+    set_gate_new,
 )
 from .inputs import InputError, load_items
 from .paths import Resolver
@@ -83,20 +84,48 @@ def _load_kev(path: str) -> set[str]:
     return {str(v.get("cveID", "")).upper() for v in vulns if isinstance(v, dict)} - {""}
 
 
-def _issue_json(i: Issue) -> dict[str, Any]:
+def _local_path_redactor(repo: str | None, strip: list[str]):
+    """triage.json is shared as a CI artifact: replace the checkout's absolute path (and
+    --strip-prefix values) in tool-written URIs with "<repo>" (m-08)."""
+    roots = sorted({str(Path(repo).resolve())} if repo else set(), key=len, reverse=True)
+    roots += [p.rstrip("/") for p in strip if p.strip("/")]
+
+    def redact(text: str | None) -> str | None:
+        if not text:
+            return text
+        for r in roots:
+            text = text.replace("file://" + r, "<repo>").replace(r, "<repo>")
+        return text
+    return redact
+
+
+def _shown_path(p: str | None) -> str | None:
+    """A path the user gave, relative to the working directory when it is inside it."""
+    if not p:
+        return p
+    try:
+        return Path(p).resolve().relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return p
+
+
+def _issue_json(i: Issue, redact=lambda t: t) -> dict[str, Any]:
     r = i.rep.item
     return {
         "issue_id": i.issue_id, "fingerprint": i.fingerprint,
-        "member_fingerprints": i.member_fps, "kind": i.kind,
+        "member_fingerprints": i.member_fps,
+        "member_move_keys": sorted({m.move_key for m in i.members if m.move_key}),
+        "kind": i.kind,
         "baseline_state": i.state, "baseline_issue": i.baseline_issue,
-        "state_note": i.state_note,
+        "baseline_match": i.match, "state_note": i.state_note,
+        "gate_new": i.gate_new, "gate_reason": i.gate_reason,
         "priority": {"score": i.score, "bucket": i.bucket, "reasons": i.priority_reasons},
         "fp_likelihood": {"score": i.fp, "reasons": i.fp_reasons},
         "severity": i.severity,
         "rule": {"tool": r.tool, "id": r.rule_id, "name": r.rule_name, "text": r.rule_text,
                  "help_uri": r.help_uri},
         "cwe": sorted({c for m in i.members for c in m.item.cwe}),
-        "location": {"uri": r.uri, "start_line": r.start_line, "end_line": r.end_line,
+        "location": {"uri": redact(r.uri), "start_line": r.start_line, "end_line": r.end_line,
                      "path_status": r.path_status},
         "context": sorted(set().union(*(m.context for m in i.members))),
         "message": r.message,
@@ -109,8 +138,8 @@ def _issue_json(i: Issue) -> dict[str, Any]:
             "rule_id": m.item.rule_id, "level": m.item.level,
             "security_severity": m.item.security_severity,
             "tool_severity": m.item.tool_severity, "confidence": m.item.confidence,
-            "cwe": m.item.cwe, "tool_cwe": m.item.tool_cwe, "uri": m.item.uri,
-            "raw_uri": m.item.raw_uri,
+            "cwe": m.item.cwe, "tool_cwe": m.item.tool_cwe, "uri": redact(m.item.uri),
+            "raw_uri": redact(m.item.raw_uri),
             "start_line": m.item.start_line, "end_line": m.item.end_line,
             "message": m.item.message, "flow_steps": m.item.flow_steps,
             "fingerprint": m.fingerprint, "fingerprint_basis": m.basis,
@@ -164,8 +193,19 @@ def triage(opt: Options) -> tuple[dict[str, Any], int, dict[str, float]]:
     dw, unused = apply_decisions(issues, decisions, today)
     warnings += dw
     history = rescore_with_history(issues, kev)
+    for i in issues:  # buckets may have moved with the decision history
+        set_gate_new(i)
     if unused:
         warnings.append(f"{len(unused)} decision(s) matched no current issue")
+    tools_in = {it.tool for it in items}
+    if len(tools_in) > 1:
+        no_cwe = Counter(it.tool for it in items if it.kind in ("sast", "secret")
+                         and not it.cwe)
+        for tool, n in sorted(no_cwe.items()):
+            warnings.append(
+                f"{n} result(s) from {tool} carry no CWE: they merge with other tools' "
+                "results only by a known rule equivalence on the same line (Ruff S### = "
+                "Bandit B###), otherwise they stay separate issues")
     status = Counter(f.item.path_status for f in fps.values())
     if status.get("missing") or status.get("absolute") or status.get("outside"):
         warnings.append(
@@ -190,10 +230,11 @@ def triage(opt: Options) -> tuple[dict[str, Any], int, dict[str, float]]:
                 continue
             if any(m.item.suppressed for m in i.members):
                 continue
-            if scope == "new" and i.state != "new":
+            if scope == "new" and not i.gate_new:
                 continue
             breaching.append(i.issue_id)
     code = 1 if breaching else 0
+    redact = _local_path_redactor(opt.repo, opt.strip_prefix)
     t_end = time.perf_counter()
     states = Counter(i.state for i in issues)
     doc = {
@@ -201,9 +242,11 @@ def triage(opt: Options) -> tuple[dict[str, Any], int, dict[str, float]]:
         "fingerprint_version": FINGERPRINT_VERSION,
         "settings": {"repo_given": opt.repo is not None, "window": opt.window,
                      "fail_on": opt.fail_on, "fail_scope": scope,
-                     "baseline": opt.baseline, "decisions": opt.decisions,
+                     "baseline": _shown_path(opt.baseline),
+                     "decisions": _shown_path(opt.decisions),
                      "kev_entries": len(kev), "strip_prefix": opt.strip_prefix},
-        "inputs": [{"path": x.path, "sha256": x.sha256, "bytes": x.size, "tools": x.tools,
+        "inputs": [{"path": _shown_path(x.path), "sha256": x.sha256, "bytes": x.size,
+                    "tools": x.tools,
                     "runs": x.run_count, "results": x.results,
                     "automation_ids": x.automation_ids} for x in inputs],
         "summary": {
@@ -226,7 +269,7 @@ def triage(opt: Options) -> tuple[dict[str, Any], int, dict[str, float]]:
         },
         "gate": {"fail_on": opt.fail_on, "scope": scope, "breaching": breaching,
                  "exit_code": code},
-        "issues": [_issue_json(i) for i in issues],
+        "issues": [_issue_json(i, redact) for i in issues],
         "absent": [{k: p.get(k) for k in ("issue_id", "fingerprint", "member_fingerprints",
                                           "kind", "rule", "location", "priority", "message")}
                    for p in absent],
