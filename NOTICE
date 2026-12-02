@@ -76,8 +76,11 @@ Analysis tools (run locally, NOT included, NOT redistributed)
   Temurin), python:3.12-slim-bookworm, golang:1.27.4-bookworm, aquasec/trivy,
   debian:bookworm-slim. Pulled by digest from Docker Hub; not redistributed.
 
-Results derived from these sources are written to results/ (git-ignored) and are
-not published by this repository. See DESIGN.md §4.5 for the publication policy.
+Benchmark results derived from these sources are written to results/ (git-ignored);
+this repository publishes only summary numbers from them (README, DESIGN), never the
+datasets or full tool output. docs/real-world-validation.md and the README quote short
+excerpts of tool output (rule, file:line, scores) on the public validation targets;
+CodeQL output is never published. See DESIGN.md §4.5 for the publication policy.
 
 Python packages (installed from PyPI by uv, not vendored)
 ----------------------------------------------------------

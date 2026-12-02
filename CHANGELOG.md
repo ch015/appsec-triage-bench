@@ -39,6 +39,23 @@ First version meant for use on your own code.
 - `ATB_SCAN_TIMEOUT_S` overrides the 30-minute per-scan limit.
 - CHANGELOG.md; SECURITY.md now asks for GitHub private vulnerability reporting.
 
+### Fixed before release (independent review of v0.3)
+- With a baseline, the gate also counts issues matched only by line proximity and issues
+  whose priority bucket rose. Before, a new finding could pass as `updated` (V-01).
+- The CI step that runs `atb triage` on committed real output was described but missing;
+  it now exists (V-02).
+- Malformed SARIF structures are input errors (exit 2); unexpected errors exit 3, never 1.
+- Ruff `S###` and Bandit `B###` results on the same line merge; tools without CWE get a
+  warning; Ruff's uniform level is not used as a severity.
+- Files moved to another directory keep their issues (`updated`, "moved from").
+- `report.md` shows the sign of each FP signal.
+- `constraints.txt` (from uv.lock, checked in CI) for `uv tool install --constraints`;
+  the Actions example pins atb by commit.
+- `.gz` input is read with a size bound; `triage.json` drops the checkout's absolute path.
+- `atb scan --tool semgrep --tree` uses all own rules by default, accepts
+  `--config java|python|go` and warns when it scanned 0 files.
+- `atb run` / `atb t1 run` follow `ATB_DATA_DIR`.
+
 ### Changed
 - README starts with "내 데이터로 5분 안에 써 보기"; the benchmark follows.
 - SARIF rule lookup builds its id map once per run (inputs with thousands of rules were

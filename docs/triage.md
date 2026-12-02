@@ -131,7 +131,7 @@ the context signals never fire. The `rule-history` signal does work when a team 
 decided earlier results of the same rules: here the "decisions" were simulated from the
 benchmark's labels on the dev half of the cases (a rule-level prior, the same information
 as the `fp-rule-prior` baseline of the benchmark). On real projects the context signals do
-fire (e.g. 1,000 of Flask's 1,029 Bandit results are `assert` in tests, see the
+fire (e.g. 1,004 of Flask 3.1.3's 1,033 Bandit results are `assert`, 961 of them in tests, see the
 validation page), but there is no ground truth there to measure them.
 
 ## Outputs (in `--out-dir`)
@@ -171,9 +171,15 @@ Memory grows with the input (everything is held in memory); plan about 2 GB per
 - SARIF only. Other formats (Semgrep JSON, SpotBugs XML, Trivy JSON) need the tool's
   SARIF output option.
 - One `--repo` per run: results from several repositories need several runs.
-- Cross-tool merging needs a CWE on both results; results without one merge only when
-  they are exact duplicates.
-- A renamed or moved file makes its issues `absent` + `new`.
+- Cross-tool merging needs a CWE on both results, or a known rule equivalence on the same
+  line (Ruff `S###` = Bandit `B###`). Other results without a CWE do not merge; triage
+  warns which tools carry no CWE. Ruff writes level `error` on every result, so its level
+  is not used as a severity.
+- A file moved to another directory keeps its issues (`updated`, "moved from ..."); a
+  file renamed to another file name makes its issues `absent` + `new`.
+- With a baseline, the default gate counts new issues, issues matched only by line
+  proximity, and issues whose priority bucket rose (docs/ci.md). It does not count pure
+  moves or unchanged issues.
 - `updated` by proximity is a heuristic: an assertion deleted next to another that was
   edited can be called `updated`.
 - The scores are not calibrated probabilities on your code (see above).

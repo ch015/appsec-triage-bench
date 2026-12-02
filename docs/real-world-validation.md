@@ -72,6 +72,16 @@ after). XXE_DOCUMENT at line 137 is `new`. PATH_TRAVERSAL_IN moved to a new clas
 `PathFence` and shows as `absent` in the old file and `new` in the new one (a move to
 another file is not tracked).
 
+## pre-commit
+
+The hook in `.pre-commit-hooks.yaml` was run for real with pre-commit 4.3.0 on
+2026-12-02. The setup was a throw-away git repository holding Flask 3.1.3's `src/` and
+the Bandit SARIF from the run above (1,033 results), with this repository installed from
+a local clone at a pinned commit (`rev:`) and the hook arguments `--sarif
+.atb/bandit.sarif --repo . --out-dir .atb/out -q`. With `--fail-on medium` the hook
+failed (exit 1); with `--fail-on critical` it passed (exit 0). pre-commit installed atb
+into its own environment; the hook used no network after that.
+
 ## What this does and does not show
 
 - **Shown:** the pipeline works end to end on real projects and real tool output in three

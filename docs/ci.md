@@ -1,8 +1,14 @@
 # Using `atb triage` in CI and pre-commit
 
 `atb triage` reads SARIF files that your scanners already wrote. It never runs a scanner,
-never uploads anything and needs no network. Install it once (`uv tool install
-git+https://github.com/ch015/appsec-triage-bench`, or `uvx --from ... atb`).
+never uploads anything and needs no network. Install it once with the locked dependency
+versions: `uv tool install --constraints constraints.txt <clone or git URL>`
+(`constraints.txt` is in the repository root, exported from `uv.lock` and checked in CI).
+
+`triage.json` replaces the `--repo` path in tool-written URIs with `<repo>`, and stores
+input paths relative to the working directory when they are inside it. Absolute paths you
+pass that are outside it stay as given, and the reports quote the tools' messages: look at
+both before attaching them to a public issue.
 
 ## Exit codes
 
@@ -11,9 +17,20 @@ git+https://github.com/ch015/appsec-triage-bench`, or `uvx --from ... atb`).
 | 0 | no undecided issue in scope at or above `--fail-on` (or `--fail-on never`, the default) |
 | 1 | at least one such issue; their IDs are in `triage.json` → `gate.breaching` |
 | 2 | bad input or usage (missing/invalid SARIF, unreadable baseline or decisions file); nothing is written |
+| 3 | internal error (a bug in atb); nothing reliable is written. Report it |
 
-Scope (`--fail-scope`): with `--baseline` the default is `new` (only issues that the
-baseline did not have), otherwise `all`. Issues with a decision (`--decisions`) and
+Scope (`--fail-scope`): with `--baseline` the default is `new`, otherwise `all`. `new`
+counts every issue with `gate_new: true` in `triage.json`:
+
+- issues the baseline did not have (`new`);
+- `updated` issues matched to the baseline **only by proximity** (the flagged line was
+  edited, see below). Such a match may pair a fixed finding with a different new one in
+  the same file, so the gate does not trust it;
+- any issue whose priority bucket went **up** since the baseline (a higher severity from
+  a DB update, a new KEV entry, another tool now agreeing).
+
+What `new` does **not** count: `unchanged` issues and issues that only moved (lines
+inserted above, or the file moved to another directory), unless their bucket rose. Issues with a decision (`--decisions`) and
 results the tool itself marked suppressed never count.
 
 ## Baselines
@@ -28,12 +45,14 @@ What the states mean (`baseline_state`, also SARIF `baselineState`):
 - `unchanged`: same fingerprint as a baseline issue (same tool, rule, file and flagged
   line text; the line number may differ).
 - `updated`: the same issue, changed: another tool now reports it too, its severity
-  changed, or its flagged line was edited (matched by tool, rule and file near the old
-  line, allowing for lines inserted above, or as the only such result in the file).
+  changed, its flagged line was edited (matched by tool, rule and file near the old
+  line, allowing for lines inserted above, or as the only such result in the file), or
+  its file moved to another directory with the same file name and line text
+  (`baseline_match` says which).
 - `new`: no match. `absent` (listed separately): baseline issues with no match now
   (fixed, moved to another file, or no longer reported).
 
-Renaming or moving a file makes its issues `absent` + `new`.
+Renaming a file (another file name) still makes its issues `absent` + `new`.
 
 ## Decisions
 
@@ -58,7 +77,8 @@ rule's other results (signal `rule-history`).
 complete workflow: scanners → triage with the cached baseline → fail the pull request on
 new high/critical issues → upload the reports as an artifact and `triaged.sarif` to code
 scanning → save the new baseline on `main`. Actions are pinned by commit SHA (looked up
-2026-12-02). Replace `@v0.3.0` with a commit or tag of this repository that exists.
+2026-12-02), and so is atb itself (a commit of this repository; move it forward
+deliberately).
 
 **Not verified on GitHub.** This workflow has not been run on GitHub by this project. What
 was checked: the YAML parses; `triaged.sarif` passes the OASIS SARIF 2.1.0 schema and
@@ -86,7 +106,7 @@ repos:
 Verified locally (2026-12-02, pre-commit 4.3.0): a throw-away git repository with
 Flask 3.1.3's sources and a real Bandit SARIF; `pre-commit run --all-files` installed the
 hook from a local clone and failed with exit 1 at `--fail-on medium` and passed at
-`--fail-on critical`. See docs/real-world-validation.md.
+`--fail-on critical` (docs/real-world-validation.md, "pre-commit").
 
 ## Other CI systems
 

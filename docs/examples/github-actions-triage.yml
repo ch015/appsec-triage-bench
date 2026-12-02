@@ -48,7 +48,8 @@ jobs:
           GATE: ${{ github.event_name == 'pull_request' && 'high' || 'never' }}
         run: |
           base=(); [ -f atb-baseline/triage.json ] && base=(--baseline atb-baseline/triage.json)
-          uvx --from git+https://github.com/ch015/appsec-triage-bench@v0.3.0 \
+          # atb pinned to a commit of this repository (move it forward deliberately)
+          uvx --from git+https://github.com/ch015/appsec-triage-bench@ae859aa300fcc4b169d7b635deb10fdec17d8ee8 \
             atb triage --sarif bandit.sarif trivy.sarif --repo . "${base[@]}" \
               --strip-prefix /src --fail-on "$GATE" --out-dir atb-out
 

@@ -11,8 +11,10 @@
 필요한 것: [uv](https://docs.astral.sh/uv/) 0.12 이상(0.12.19에서 확인). Python 3.12~3.14가 없으면 uv가 받는다. 스캐너는 이미 쓰는 것을 그대로 쓴다. 출력이 SARIF 2.1.0이면 된다.
 
 ```bash
-# 1) 설치 (CLI 하나: atb). 로컬 clone이면 경로를 준다: uv tool install ./appsec-triage-bench
+# 1) 설치 (CLI 하나: atb)
 uv tool install git+https://github.com/ch015/appsec-triage-bench
+#    의존성 버전까지 uv.lock과 같게: clone에서
+#    uv tool install --constraints constraints.txt ./appsec-triage-bench
 atb --version
 
 # 2) 내 저장소에서 스캐너를 SARIF로 돌린다. 예시이고, 이미 쓰는 도구면 된다.
@@ -43,10 +45,15 @@ gate --fail-on high (new): 4 breaching -> exit 1
 | I00004 | high 75.8 | 0.09 | new | Semgrep OSS, gosec | G702 | src/tmux.go:206 | gosec severity HIGH; reported by 2 tools; ... |
 ```
 
+이 줄은 도구 출력이지 취약점 판정이 아니다. fzf는 사용자가 설정한 명령을 실행하는 것이 기능이고, 사람이 검토하지 않았다([실사용 검증](docs/real-world-validation.md#what-this-does-and-does-not-show)).
+
 - **결과 읽기**: 이슈마다 우선순위(0~100, critical/high/medium/low/info)와 오탐 가능성(0~1)이 있고, 둘 다 어떤 신호로 정해졌는지 적혀 있다. 예: 도구 심각도, 두 도구 일치, 데이터 흐름, 테스트 코드, 억제 주석, KEV, 수정 버전 유무, 내 과거 판정. `triage.json`에 모든 결과와 이유가 있다.
 - **오탐 판정 기록**: `--decisions decisions.yaml`에 지문(fingerprint)별로 `false-positive` 또는 `accepted-risk`와 이유를 적으면, 해당 이슈는 게이트에서 빠진다. 같은 규칙에 판정이 3건 이상 쌓이면 그 규칙의 다른 결과의 오탐 가능성에도 반영된다.
 - **CI**: GitHub Actions 예시(스캔 → 기준선 → PR 게이트 → code scanning 업로드)와 pre-commit 훅이 있다. [docs/ci.md](docs/ci.md)를 본다.
-- **스캐너가 없을 때**: 이 저장소가 고정한 도구를 로컬 컨테이너에서 `--network none`으로 돌릴 수 있다. 컨테이너 엔진이 필요하다. `atb tools fetch --tool bandit` 다음에 `atb scan --tool bandit --tree . --out bandit.sarif`를 쓴다. 도구 설치 파일은 `ATB_DATA_DIR`(기본 `./data`)에 둔다.
+- **스캐너가 없을 때**: 이 저장소가 고정한 도구를 로컬 컨테이너에서 `--network none`으로 돌릴 수 있다. 컨테이너 엔진이 필요하다.
+  - Bandit은 `atb tools fetch --tool bandit` 다음에 `atb scan --tool bandit --tree . --out bandit.sarif`를 쓴다.
+  - Semgrep(`atb scan --tool semgrep --tree .`)은 기본으로 이 프로젝트의 Java·Python·Go 규칙을 모두 쓴다. `--config python`처럼 하나만 고를 수 있다. 스캔한 파일이 0개면 경고한다.
+  - 도구 설치 파일은 `ATB_DATA_DIR`(기본 `./data`)에 둔다. `atb run`과 `atb t1 run`도 이 값을 따른다.
 
 옵션 전체는 `atb triage --help`, 동작과 점수식은 [docs/triage.md](docs/triage.md)에 있다.
 
@@ -56,15 +63,15 @@ gate --fail-on high (new): 4 breaching -> exit 1
 |---|---|
 | 입력 | SARIF 2.1.0 여러 개(gzip 가능, 파일당 2 GiB 이하), `--repo` 소스 경로, 선택: `--baseline`(이전 `triage.json`), `--decisions`, `--kev`(CISA KEV JSON) |
 | 확인한 생산자 | 실제 출력으로 확인: Semgrep CE 1.186.0, Bandit 1.9.4, SpotBugs 4.10.5 + FSB 1.14.0, gosec 2.30.0, Trivy 0.77.0. CodeQL SARIF는 같은 표준 필드로 읽지만 v0.3에서 트리아지로 돌려 보지는 않았다. 그 밖의 SARIF도 표준 필드로 읽는다 |
-| 중복 제거 | 같은 결과의 반복. 다른 도구의 결과는 같은 파일, ±3줄 안, 같은 CWE 계열이고 서로 가장 가까울 때 합친다. SCA는 취약점 ID, 패키지, 매니페스트 기준이다 |
-| 스캔 간 추적 | 줄 내용 기반 지문(`atb1:`)이라 위에 줄이 늘어도 유지된다. 상태는 `new`, `unchanged`, `updated`, `absent`(SARIF `baselineState`) |
+| 중복 제거 | 같은 결과의 반복. 다른 도구의 결과는 같은 파일, ±3줄 안, 같은 CWE 계열이고 서로 가장 가까울 때 합친다. **CWE가 없는 결과**는 규칙 번호가 대응하는 같은 줄의 결과(Ruff `S###` = Bandit `B###`)와만 합쳐지고, 그 밖에는 따로 남는다(경고가 나온다). SCA는 취약점 ID, 패키지, 매니페스트 기준이다 |
+| 스캔 간 추적 | 줄 내용 기반 지문(`atb1:`)이라 위에 줄이 늘어도 유지되고, 다른 디렉터리로 옮긴 파일도 따라간다. 상태는 `new`, `unchanged`, `updated`, `absent`(SARIF `baselineState`). 기준선이 있을 때 게이트는 새 이슈와 함께 **줄이 바뀌어 근접도로만 맞춘 이슈**, **우선순위 등급이 오른 이슈**도 센다 |
 | 점수 | 우선순위와 오탐 가능성. 손으로 정한 가중치이고 학습 모델이 아니다. 모든 신호와 기여량을 기록한다 |
 | 출력 | `triage.json`(스키마 있음), `report.md`, `report.html`(스크립트와 외부 자원 없음, 단일 파일), `triaged.sarif`(GitHub 업로드 제약 검사를 통과해야 함) |
-| 종료 코드 | 0 통과, 1 `--fail-on` 이상인 이슈 있음(기준선이 있으면 새 이슈만), 2 입력·사용 오류 |
+| 종료 코드 | 0 통과, 1 `--fail-on` 이상인 이슈 있음(기준선이 있으면 위의 "새로 센" 이슈만), 2 입력·사용 오류, 3 내부 오류(버그) |
 | 처리량 | 합성 10만 건(SARIF 24.8 MB): 12.3~12.4초(약 8,100건/초), 기준선 비교 포함 21.7~32.6초, 최대 메모리 약 2 GB. 실제 저장소 6회는 각 0.3초 미만이다(Apple 실리콘, Python 3.12, `scripts/triage_throughput.py`) |
 
 **점수가 얼마나 맞는가.** 정답이 있는 OWASP Benchmark로 쟀다.
-- 내 판정 없이 쓰면 오탐 가능성은 실제 결과와 오탐을 **구분하지 못한다**. AUC는 BenchmarkJava+SpotBugs 0.50, BenchmarkPython+Bandit 0.53이다. 벤치마크에는 테스트 코드, 벤더 코드, 억제 주석 같은 맥락 신호가 없기 때문이다.
+- 내 판정 없이 쓰면 오탐 가능성은 실제 결과와 오탐을 **구분하지 못한다**. AUC는 BenchmarkJava+SpotBugs 0.500, BenchmarkPython+Bandit 0.525다(정답이 있는 결과 전체). 벤치마크에는 테스트 코드, 벤더 코드, 억제 주석 같은 맥락 신호가 없기 때문이다.
 - 케이스 절반의 판정을 넣고 나머지 절반에서 재면 0.72, 0.85로 오른다. 같은 규칙의 과거 판정이 효과를 낸 것이다.
 - 실제 프로젝트에서는 맥락 신호가 켜진다. 예: Flask의 Bandit 결과 1,033건 중 `assert` 1,004건이 모두 low다. 다만 정답이 없어 그 정확도는 재지 못했다. 자세한 내용은 [docs/triage.md](docs/triage.md#how-well-do-the-scores-work)에 있다.
 
@@ -91,7 +98,7 @@ gate --fail-on high (new): 4 breaching -> exit 1
 
 | 구분 | 되는 것 | 상태 | 안 되는 것 (이유) |
 |---|---|---|---|
-| 트리아지 | `atb triage`: 중복 제거, 기준선 상태, 점수와 이유, 판정 파일, KEV, MD/HTML/JSON/SARIF, 종료 코드 | 실제 실행 (OSS 3개) | SARIF 외 형식(Semgrep JSON, SpotBugs XML 등). 파일 이동 추적. 여러 저장소를 한 번에 처리. 점수의 정확도는 판정 없이는 보장되지 않음(위) |
+| 트리아지 | `atb triage`: 중복 제거, 기준선 상태, 점수와 이유, 판정 파일, KEV, MD/HTML/JSON/SARIF, 종료 코드 | 실제 실행 (OSS 3개) | SARIF 외 형식(Semgrep JSON, SpotBugs XML 등). 파일 **이름** 변경 추적(디렉터리 이동은 됨). CWE도 규칙 대응표도 없는 도구 간 병합. 여러 저장소를 한 번에 처리. 점수의 정확도는 판정 없이는 보장되지 않음(위) |
 | CI | pre-commit 훅, GitHub Actions 예시, 이 저장소 CI의 트리아지 검사 | pre-commit 로컬 실제 실행 | 예시 워크플로의 GitHub 실행, code scanning 표시 (확인 안 함) |
 | 스캔 | `atb scan --tool semgrep\|bandit\|spotbugs\|gosec\|trivy --tree DIR`: digest 고정 이미지, `--network none` | 실제 실행 | `atb scan --tool codeql`은 벤치마크 데이터셋 전용 (내 코드는 CodeQL CLI를 직접 쓰고 SARIF를 넘긴다) |
 | 벤치마크 데이터 | OWASP BenchmarkJava 1.2, BenchmarkPython 0.1 (`atb fetch`, SHA-256 고정) | 실제 실행 | Juliet, CVEfixes, GHSA/KEV/EPSS 기반 SCA 정답 (다음 버전) |
@@ -251,7 +258,7 @@ uv run atb t1 run experiments/v0.2-t1-semgrep.yaml
 | "내 데이터로 써 보기"(이 저장소 코드에 Bandit 1.9.4 → `atb triage` → 기준선 재실행) | 427건 → 427 이슈. 재실행 시 unchanged 427, `--fail-on high` exit 0 |
 | `scripts/real_world_validation.sh` | 6개 트리아지 모두 위 "실사용 검증" 표와 같은 수(결과, 이슈, 병합, 기준선 상태, 종료 코드). 스캔은 각각 0~12초, Maven 빌드 33·41초, 잠금 대기 포함 1,923초 |
 | 벤치마크 Semgrep(Java), SpotBugs(Java), Bandit(Python), T1 | 위 표와 같은 J·바닥값·AP, T1 0.146/0.705/0.966/0.849. 동점이 있는 `rk-random`·`rk-level`만 설치별 솔트에 따라 소수 셋째 자리가 다르다(예: Semgrep rk-level 0.720, Bandit rk-random 0.600). 스캔: Semgrep 97초, SpotBugs 105초, Bandit 15초 |
-| 점수 AUC(`scripts/eval_triage_scores.py`) | 0.500 / 0.523, dev 판정 이력 포함 0.717 / 0.852 (docs/triage.md와 같음) |
+| 점수 AUC(`scripts/eval_triage_scores.py`, test 절반) | 판정 없이 0.500 / 0.523, dev 판정 이력 포함 0.717 / 0.852. docs/triage.md 표와 같다(그 표의 첫 두 줄 0.500 / 0.525는 정답이 있는 결과 전체 기준) |
 | 처리량 10만 건 | 12.4초(8,059건/초), 기준선 비교 32.6초(앞서 21.7초. 같은 기기에서도 흔들린다), 최대 메모리 1.9 GB |
 | `gitleaks git` | 53 커밋, **no leaks found** |
 | clone `git status` / 남은 `atb-*` 컨테이너 | 깨끗함 / 없음 |
