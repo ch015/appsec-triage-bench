@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import shutil
 import time
 from pathlib import Path
@@ -47,27 +48,44 @@ def build_scan_tree(ds, san, cache: Path, data_dir: str) -> Path:
 
 
 # ---------------------------------------------------------------- Semgrep CE
+OWN_SEMGREP_RULES = {"java": "rules/semgrep/java-servlet-security.yaml",
+                     "python": "rules/semgrep/python-security.yaml",
+                     "go": "rules/semgrep/go-security.yaml"}
+
+
 def scan_semgrep(tree: Path, out_sarif: Path, spec_path: str, repo_root: Path,
-                 provenance: dict[str, Any] | None = None, config: str | None = None
-                 ) -> dict[str, Any]:
-    """Semgrep CE with the spec's own rules, or a local rules file given as ``config``
-    (registry configs such as ``p/...`` would need the network and are refused)."""
+                 provenance: dict[str, Any] | None = None,
+                 config: str | list[str] | None = None) -> dict[str, Any]:
+    """Semgrep CE with the spec's own rules, or ``config``: local rules files, or the
+    names ``java``/``python``/``go`` for this project's own rule sets (registry configs
+    such as ``p/...`` would need the network and are refused)."""
     spec = load_tool_spec(spec_path)
-    rules = Path(config).resolve() if config else (repo_root / spec["rules"]).resolve()
-    if not rules.is_file():
-        raise ScanError(f"rules file not found: {config or spec['rules']} (a local YAML "
-                        "file is required; scans run without network)")
+    configs = [config] if isinstance(config, str) else list(config or [])
+    rules = [(repo_root / OWN_SEMGREP_RULES[c]).resolve() if c in OWN_SEMGREP_RULES
+             else Path(c).resolve() for c in configs] or [(repo_root / spec["rules"]).resolve()]
+    for r, given in zip(rules, configs or [spec["rules"]], strict=True):
+        if not r.is_file():
+            raise ScanError(f"rules file not found: {given} (a local YAML file or one of "
+                            f"{', '.join(OWN_SEMGREP_RULES)}; scans run without network)")
     out_sarif.parent.mkdir(parents=True, exist_ok=True)
+    mounts = [Mount(r.parent, f"/rules/{k}") for k, r in enumerate(rules)]
+    args = [x for k, r in enumerate(rules) for x in ("--config", f"/rules/{k}/{r.name}")]
     job = ContainerRun(
         image=spec["image"],
-        command=[*spec["command"], "--config", f"/rules/{rules.name}",
-                 "--output", "/out/" + out_sarif.name, "."],
-        mounts=[Mount(rules.parent, "/rules"), Mount(tree, "/src"),
-                Mount(out_sarif.parent, "/out", read_only=False)],
+        command=[*spec["command"], *args, "--output", "/out/" + out_sarif.name, "."],
+        mounts=[*mounts, Mount(tree, "/src"), Mount(out_sarif.parent, "/out", read_only=False)],
         workdir="/src")
-    info = run_container(job, timeout_s=SCAN_TIMEOUT_S,
-                         log_path=out_sarif.with_suffix(".log"))
-    return _record(out_sarif, spec, {"scan": info, "rules_sha256": sha256_file(rules),
+    log = out_sarif.with_suffix(".log")
+    info = run_container(job, timeout_s=SCAN_TIMEOUT_S, log_path=log)
+    warnings = []
+    if log.is_file() and re.search(r"\bon 0 files\b", log.read_text(errors="replace")):
+        # e.g. Java-only rules on a Python tree: 0 results would read as "clean" (m-10)
+        warnings.append("Semgrep scanned 0 files: no rule matches the languages in this "
+                        "tree. 0 results here does not mean the code is clean; pass "
+                        "--config python|go|java or your own rules")
+    return _record(out_sarif, spec, {"scan": info, "rules": [r.name for r in rules],
+                                     "rules_sha256": [sha256_file(r) for r in rules],
+                                     **({"warnings": warnings} if warnings else {}),
                                      **(provenance or {})})
 
 

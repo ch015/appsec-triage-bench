@@ -105,7 +105,7 @@ def test_semgrep_adapter_mounts_rules_and_records(repo_root, tmp_path, fake_dock
     out = tmp_path / "scans" / "x.sarif"
     rec = scan_semgrep(tree, out, "specs/tools/semgrep-ce.yaml", repo_root)
     args = fake_docker.read_text()
-    assert "--metrics=off" in args and "/rules/java-servlet-security.yaml" in args
+    assert "--metrics=off" in args and "/rules/0/java-servlet-security.yaml" in args
     assert "--network none" in args and "semgrep/semgrep:1.186.0@sha256:" in args
     assert rec["sarif_sha256"] and json.loads(out.with_suffix(".scan.json").read_text())["tier"]
 

@@ -143,7 +143,7 @@ def test_semgrep_takes_a_local_config_and_refuses_registry(repo_root, tmp_path, 
     rules.write_text("rules: []\n")
     scan_semgrep(tree, tmp_path / "x.sarif", "specs/tools/semgrep-ce.yaml", repo_root,
                  config=str(rules))
-    assert "/rules/mine.yaml" in _calls(docker)[-1]
+    assert "/rules/0/mine.yaml" in _calls(docker)[-1]
     with pytest.raises(ScanError, match="local YAML"):
         scan_semgrep(tree, tmp_path / "x.sarif", "specs/tools/semgrep-ce.yaml", repo_root,
                      config="p/default")

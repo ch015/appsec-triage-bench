@@ -233,7 +233,13 @@ def _cmd_scan(a: argparse.Namespace) -> int:
     out = Path(a.out)
     spec = _spec(a.tool, a.spec)
     if a.tool == "semgrep":
-        rec = scan_semgrep(tree, out, spec, REPO_ROOT, provenance, config=a.config)
+        from .scan.tools import OWN_SEMGREP_RULES
+
+        # Your own tree without --config: every own rule set (Java, Python, Go), so a
+        # Python or Go repository is not scanned with Java-only rules (m-10). A dataset
+        # keeps the spec's rules (the benchmark's pinned setup).
+        config = a.config or (None if ds else sorted(OWN_SEMGREP_RULES))
+        rec = scan_semgrep(tree, out, spec, REPO_ROOT, provenance, config=config)
     elif a.tool == "codeql":
         rec = scan_codeql(tree, out, spec, a.data_dir, ds, REPO_ROOT, provenance)
     elif a.tool == "bandit":
@@ -257,6 +263,8 @@ def _cmd_scan(a: argparse.Namespace) -> int:
                 "java_support_sources", [])] if java else None,
             provenance=provenance)
     print(json.dumps(rec, indent=2, sort_keys=True))
+    for w in rec.get("warnings", []):
+        print(f"atb: warning: {w}", file=sys.stderr)
     return 0
 
 
@@ -427,8 +435,10 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--dataset", help="benchmark dataset spec: scan its sanitised tree")
     sc.add_argument("--sanitize", help="sanitising spec (default: the dataset's)")
     sc.add_argument("--tree", help="scan this directory (your code, or a T1 tree)")
-    sc.add_argument("--config", help="semgrep only: rules file to use instead of the "
-                                      "spec's own rules")
+    sc.add_argument("--config", action="append",
+                    help="semgrep only: a local rules file, or java|python|go for this "
+                         "project's own rules (repeatable). Default with --tree: all own "
+                         "rules; with --dataset: the spec's rules")
     sc.add_argument("--classes", help="spotbugs only: directory of .class files, relative "
                                       "to --tree")
     sc.add_argument("--aux-jars", help="spotbugs only: directory of dependency jars")
