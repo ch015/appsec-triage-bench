@@ -528,6 +528,14 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, RuntimeError, KeyError) as exc:
         print(f"atb: error: {exc}", file=sys.stderr)
         return 2
+    except Exception as exc:  # noqa: BLE001 - a bug must not look like a gate result (1)
+        import traceback
+
+        traceback.print_exc(limit=3, file=sys.stderr)
+        print(f"atb: internal error ({type(exc).__name__}: {exc}). This is a bug; please "
+              "report it with the input that caused it (SECURITY.md for security bugs).",
+              file=sys.stderr)
+        return 3
 
 
 if __name__ == "__main__":

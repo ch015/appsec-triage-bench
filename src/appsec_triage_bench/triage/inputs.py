@@ -104,15 +104,18 @@ def read_sarif(path: str | Path) -> tuple[dict[str, Any], bytes]:
     p = Path(path)
     if not p.is_file():
         raise InputError(f"{path}: no such file")
-    raw = p.read_bytes()
-    if raw[:2] == b"\x1f\x8b":
-        try:
-            raw = gzip.decompress(raw)
-        except (OSError, EOFError) as exc:
-            raise InputError(f"{path}: not a valid gzip file ({exc})") from exc
+    with p.open("rb") as fh:
+        gz = fh.read(2) == b"\x1f\x8b"
+    try:
+        # Read at most MAX+1 bytes, also when decompressing, so a small .gz cannot make
+        # the process allocate gigabytes before the size check.
+        with (gzip.open(p, "rb") if gz else p.open("rb")) as fh:
+            raw = fh.read(MAX_INPUT_BYTES + 1)
+    except (OSError, EOFError) as exc:
+        raise InputError(f"{path}: not a valid gzip file ({exc})") from exc
     if len(raw) > MAX_INPUT_BYTES:
-        raise InputError(f"{path}: {len(raw)} bytes uncompressed; the limit is "
-                         f"{MAX_INPUT_BYTES} bytes")
+        raise InputError(f"{path}: more than {MAX_INPUT_BYTES} bytes uncompressed; the limit "
+                         f"is {MAX_INPUT_BYTES} bytes")
     try:
         doc = json.loads(raw.decode("utf-8-sig"))
     except UnicodeDecodeError as exc:
@@ -125,6 +128,25 @@ def read_sarif(path: str | Path) -> tuple[dict[str, Any], bytes]:
         more = f" (+{len(errs) - 3} more)" if len(errs) > 3 else ""
         raise InputError(f"{path}: not a usable SARIF 2.1.0 log: {'; '.join(errs[:3])}{more}")
     return doc, raw
+
+
+def _list(v: Any) -> list:
+    """SARIF arrays; a lone string (a common producer mistake) is one element."""
+    if v is None:
+        return []
+    if isinstance(v, str):
+        return [v]
+    if isinstance(v, list):
+        return v
+    raise TypeError(f"expected an array, got {type(v).__name__}")
+
+
+def _dict(v: Any) -> dict:
+    if v is None:
+        return {}
+    if isinstance(v, dict):
+        return v
+    raise TypeError(f"expected an object, got {type(v).__name__}")
 
 
 def _props(obj: dict | None) -> dict[str, Any]:
@@ -145,7 +167,7 @@ def _confidence(tool: str, res: dict, desc: dict | None) -> str | None:
     for v in (rp.get("issue_confidence"), rp.get("confidence"), dp.get("confidence")):
         if isinstance(v, str) and v.lower() in ("high", "medium", "low"):
             return v.lower()
-    for tag in [*(dp.get("tags") or []), *(rp.get("tags") or [])]:
+    for tag in [*_list(dp.get("tags")), *_list(rp.get("tags"))]:
         m = _CONF_TAG.match(str(tag))
         if m:
             return m.group(1).lower()
@@ -163,7 +185,7 @@ def _tool_severity(res: dict, desc: dict | None) -> str | None:
     for v in (rp.get("issue_severity"), rp.get("severity"), dp.get("problem.severity")):
         if isinstance(v, str):
             return v.upper()
-    for tag in dp.get("tags") or []:
+    for tag in _list(dp.get("tags")):
         if str(tag).upper() in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"):
             return str(tag).upper()
     return None
@@ -178,9 +200,9 @@ def _text(v: Any) -> str | None:
 
 def _flow_steps(res: dict) -> int:
     best = 0
-    for flow in res.get("codeFlows") or []:
-        for tf in (flow or {}).get("threadFlows") or []:
-            best = max(best, len((tf or {}).get("locations") or []))
+    for flow in _list(res.get("codeFlows")):
+        for tf in _list(_dict(flow).get("threadFlows")):
+            best = max(best, len(_list(_dict(tf).get("locations"))))
     return best
 
 
@@ -219,8 +241,14 @@ def load_items(paths: list[str], resolver) -> tuple[list[Item], list[Input], lis
                 if not isinstance(res, dict):
                     raise InputError(f"{path}: runs[{r_i}].results[{j}] is not an object")
                 n += 1
-                items.append(_item(i, r_i, j, res, run, tool, version, resolver, warnings,
-                                   path))
+                try:
+                    items.append(_item(i, r_i, j, res, run, tool, version, resolver,
+                                       warnings, path))
+                except (AttributeError, TypeError, ValueError, KeyError,
+                        IndexError) as exc:
+                    raise InputError(f"{path}: runs[{r_i}].results[{j}] does not have the "
+                                     f"SARIF 2.1.0 structure ({type(exc).__name__}: {exc})"
+                                     ) from exc
         inputs.append(Input(path=str(path), sha256=sha256_bytes(raw), size=len(raw),
                             tools=sorted(set(tools)), results=n, run_count=len(doc["runs"]),
                             automation_ids=autos))
@@ -235,15 +263,15 @@ def _item(i: int, r_i: int, j: int, res: dict, run: dict, tool: str, version: An
     level, _ = effective_level(res, run)
     msg = _text(res.get("message")) or str((res.get("message") or {}).get("id") or "")
     dp, rp = _props(desc), _props(res)
-    tags = [str(t) for t in [*(dp.get("tags") or []), *(rp.get("tags") or [])]]
+    tags = [str(t) for t in [*_list(dp.get("tags")), *_list(rp.get("tags"))]]
     sev = _float(rp.get("security-severity"))
     if sev is None:
         sev = _float(dp.get("security-severity"))
     tool_cwe = extract_cwes(res, run)
     cwe = CWE_CORRECTIONS.get((tool.lower(), str(rule_id)), tool_cwe)
-    locs = res.get("locations") or []
-    phys = (locs[0] or {}).get("physicalLocation") or {} if locs else {}
-    art = phys.get("artifactLocation") or {}
+    locs = _list(res.get("locations"))
+    phys = _dict(_dict(locs[0]).get("physicalLocation")) if locs else {}
+    art = _dict(phys.get("artifactLocation"))
     raw_uri, base = art.get("uri"), art.get("uriBaseId")
     idx = art.get("index")
     artifacts = run.get("artifacts") or []
@@ -251,13 +279,13 @@ def _item(i: int, r_i: int, j: int, res: dict, run: dict, tool: str, version: An
         a_loc = (artifacts[idx] or {}).get("location") or {}
         raw_uri, base = a_loc.get("uri"), a_loc.get("uriBaseId", base)
     uri, status = resolver(raw_uri, base, run) if raw_uri else (None, "none")
-    region = phys.get("region") or {}
+    region = _dict(phys.get("region"))
     start = _int(region.get("startLine"))
     end = _int(region.get("endLine")) or start
     snippet = _text(region.get("snippet"))
     natives = {}
-    for k, v in {**(res.get("partialFingerprints") or {}),
-                 **(res.get("fingerprints") or {})}.items():
+    for k, v in {**_dict(res.get("partialFingerprints")),
+                 **_dict(res.get("fingerprints"))}.items():
         if str(v).strip().lower() not in PLACEHOLDER_FINGERPRINTS:
             natives[str(k)] = str(v)
     supp = None

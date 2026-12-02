@@ -215,7 +215,8 @@ def extract_cwes(result: dict, run: dict) -> list[int]:
             if cwe:
                 found.add(cwe)
     for props in (desc.get("properties") or {}, result.get("properties") or {}):
-        for tag in props.get("tags") or []:
+        tags = props.get("tags") or []
+        for tag in [tags] if isinstance(tags, str) else tags:
             found.update(int(m.group(1)) for m in _CWE_TAG.finditer(str(tag)))
         raw = props.get("cwe")
         for item in raw if isinstance(raw, list) else ([raw] if raw is not None else []):
