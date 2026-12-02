@@ -7,6 +7,7 @@ re-scan that yields different output gets a different run_id.
 
 from __future__ import annotations
 
+import os
 import platform
 import shutil
 import time
@@ -17,7 +18,9 @@ from ..datasets.fetch import fetch
 from ..util import sha256_file, write_json
 from .runner import ContainerRun, Mount, ScanError, load_tool_spec, run_container
 
-SCAN_TIMEOUT_S = 30 * 60  # project rule: one scan (all its containers) stops at 30 minutes
+# One scan (all its containers) stops after this many seconds; the container is killed
+# by name. Default 30 minutes; ATB_SCAN_TIMEOUT_S raises it for large code bases.
+SCAN_TIMEOUT_S = int(os.environ.get("ATB_SCAN_TIMEOUT_S", str(30 * 60)))
 
 
 # ---------------------------------------------------------------- scan tree

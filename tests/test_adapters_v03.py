@@ -180,3 +180,17 @@ def test_maven_build_works_on_a_copy_and_needs_classes(repo_root, tmp_path, dock
     assert "--network none" not in call and "compile" in call
     assert f"{tree.resolve()}:" not in call  # the user's checkout is not mounted
     assert (tmp_path / "data" / "tools" / "builds" / "proj" / "src" / "pom.xml").is_file()
+
+
+def test_scan_timeout_can_be_raised(monkeypatch):
+    import importlib
+
+    from appsec_triage_bench.scan import tools
+
+    try:
+        monkeypatch.setenv("ATB_SCAN_TIMEOUT_S", "7200")
+        assert importlib.reload(tools).SCAN_TIMEOUT_S == 7200
+        monkeypatch.delenv("ATB_SCAN_TIMEOUT_S")
+        assert importlib.reload(tools).SCAN_TIMEOUT_S == 1800
+    finally:
+        importlib.reload(tools)
