@@ -215,6 +215,9 @@ SCA 대상 프로젝트 선정 원칙(v0.3에서 확정): (1) OSI 승인 라이�
   - 네트워크를 쓰는 단계는 `atb deps resolve`(Maven Central)와 `atb tools fetch`(GitHub 릴리스)뿐이다.
 - **⚖️ CodeQL 실행의 근거**: 아래 약관 해석 1항대로, 정제·섭동한 **로컬 사본**을 스캔하는 것은 "Open Source Codebase" 조항만으로는 분명하지 않다. v0.2는 과제 요청에 따라 "학술 연구" 조항과 OSI 라이선스 코드베이스(GPL-2.0) 분석 조항에 기대 개발 기기에서 한 번 실행했다. 결과는 로컬 층으로만 두고, README에 수치를 싣지 않으며, CI에서 실행하지 않는다. 법률 검토 전까지 이 상태를 유지한다.
 - SpotBugs + Find Security Bugs는 v0.2에서도 실행하지 않았다. 바이트코드 빌드가 필요하고, 이번 범위의 실도구는 Semgrep CE와 CodeQL로 정했다.
+- **v0.3 (2026-12-02)**: SpotBugs 4.10.5 + FSB 1.14.0, Bandit 1.9.4, gosec 2.30.0, Trivy 0.77.0을 실제로 실행했다.
+  - SpotBugs는 BenchmarkJava 정제본을 javac로 컴파일한 뒤 돌렸다. helpers가 쓰는 `service/pojo`는 따로 컴파일해 분석 대상에서 뺐다. 보안 범주만 보고한다.
+  - 실제 SARIF에서 확인한 특이점은 셋이다. SpotBugs는 `uriBaseId`와 `file:/src/...`(슬래시 하나)를 쓴다. Bandit은 CWE를 태그 `external/cwe/cwe-N`으로 주지만 eval·exec를 CWE-78로 둔다. gosec 2.30은 taint 규칙 G702·G703을 낸다.
 
 **CodeQL 약관 해석 (v0 문서의 오류 정정)**
 
@@ -798,6 +801,29 @@ appsec-triage-bench/
   - 기타: `docs/annotation-guide.md`, `examples/sample/{t1,llm}/`, `scripts/make_llm_fixture.py`.
 - 여전히 없는 것: `docker/`(공식 이미지를 digest로 쓰므로 자체 Dockerfile이 필요 없었다), `prereg/`, `osv/`, `probes/`, `CONTRIBUTING.md`, `CITATION.cff`.
 
+### 8.3 실사용 트리아지 `atb triage` (v0.3)
+
+v0.3에서 벤치마크 옆에 **사용자 자신의 SARIF**를 처리하는 경로를 더했다. 벤치마크의 기준선(§7.2)과 달리 정답이 없는 환경에서 쓰므로, 학습 없이 설명 가능한 규칙만 쓴다. 자세한 내용은 `docs/triage.md`에 있다.
+
+```
+SARIF 여러 개 ──▶ 읽기·검증 ──▶ 경로 해석 ──▶ 지문(atb1) ──▶ 묶기(issue) ──▶ 점수 ──▶ 기준선 비교 ──▶ 판정 반영 ──▶ triage.json / report.md / report.html / triaged.sarif / 종료 코드
+ (gzip 가능)  (구조 검사)    (--repo,          (줄 내용 해시)  (도구 간 상호      (우선순위,   (new/unchanged/  (decisions,
+                             strip-prefix,                     최근접, CWE 계열)  FP 가능성)   updated/absent)  규칙 이력)
+                             접미사 일치)
+```
+
+설계 결정과 이유:
+
+1. **지문은 줄 내용 기반**이다(도구, 규칙, 파일, 공백 정규화한 줄, 같은 줄 내용의 순번). 줄 번호를 쓰면 위에 줄이 하나만 늘어도 모든 결과가 새것이 된다. 도구 고유 지문은 도구마다 의미가 다르다. CodeQL의 줄 해시는 파일을 가리지 않는다(§7.2 v0.2 사실). 그래서 줄 내용을 읽을 수 없을 때만 대안으로 쓴다.
+2. **도구 간 병합은 상호 최근접**일 때만 한다. T1의 `dd-loc-cwe`는 단일 연결이라 결과 하나가 다른 도구의 결과 둘을 이어 붙일 수 있었다. 사용자 보고서에서 과병합은 진짜 취약점을 가리는 손실(TP masking, §6.2)이므로 보수적으로 묶는다.
+3. **점수는 손으로 정한 가중치**이고, 기여한 신호를 모두 기록한다. 정답이 있는 데이터는 벤치마크뿐인데, 벤치마크에는 테스트 코드나 억제 주석 같은 맥락 신호가 없다. 그래서 학습한 가중치는 실제 코드에 맞을 근거가 없다. 대신 사용자의 판정(`--decisions`)이 쌓이면 규칙별 오탐 비율이 반영된다(`rule-history`).
+4. **알려진 도구 CWE 차이를 표로 고친다.** 예: Bandit의 eval은 CWE-78이다. 원래 CWE는 결과에 남긴다. 벤치마크 쪽에도 같은 표가 CWE 대응표에 있다(`tool_rule_cwe`). 벤치마크 쪽 표는 정답 레이블에 영향을 주므로 명시적인 데이터로 둔다.
+5. **출력 SARIF는 이슈당 결과 하나**다. 다른 도구의 위치는 `relatedLocations`에 넣는다. GitHub에 같은 문제가 도구 수만큼 경고로 뜨지 않게 하려는 것이다. GitHub 업로드 제약(상대 경로, 위치·시작 줄, 규칙 참조, 파일당 한도)은 매 실행 검사한다.
+6. **안전**: SARIF의 텍스트는 신뢰하지 않는다. HTML은 이스케이프하고, 스크립트를 쓰지 않으며, CSP로 외부 자원을 막는다. `../`로 저장소 밖을 가리키는 경로는 읽지 않는다. 네트워크를 쓰지 않는다.
+7. **결정론**: 같은 입력이면 출력이 바이트 단위로 같다(CI 검사). 소요 시간은 표준 오류로만 낸다.
+
+검증: 오프라인 단위 테스트(합성 SARIF), 공개 OSS 3개의 실제 도구 출력(`docs/real-world-validation.md`), OWASP Benchmark 정답에 대한 점수 AUC(`docs/triage.md`). 정답 대비 정확도는 판정이 없으면 우연 수준(AUC ≈ 0.5)이다. 이것은 한계로 보고한다.
+
 ## 9. 재현성
 
 ### 9.1 고정(pinning) 대상
@@ -984,6 +1010,20 @@ appsec-triage-bench/
 - **DoD**: 섭동 종류별 Tracking Accuracy·Stability 표와 Over-merge(TP masking) 목록이 나온다.
 
 ### v0.3: LLM 방법과 SCA — 약 10~12주
+
+**v0.3 진행 상황 (2026-12-03, 패키지 0.3.0)**: 저장소 소유자의 목표("실제로 쓸 수 있는 수준")에 맞춰 범위를 바꿨다. 실사용 트리아지(`atb triage`, §8.3)와 도구·데이터 확대를 먼저 했다. 아래의 원래 v0.3 항목(실제 LLM, SCA 오라클)은 v0.4로 옮긴다.
+
+| 항목 | 상태 | 비고 |
+|---|---|---|
+| `atb triage`: 중복 제거, 기준선 상태, 점수와 이유, 판정, MD/HTML/JSON/SARIF, 종료 코드 | ✅ 실제 실행 | Flask, commons-text, fzf를 두 커밋씩 실제 도구로 스캔해 끝까지 돌렸다. 처리량은 합성 10만 건 12.3초 |
+| pre-commit 훅, GitHub Actions 예시 | ✅ pre-commit 로컬 실제 실행 / Actions는 문법만 | GitHub에서는 실행하지 않았다 |
+| Bandit, SpotBugs+FSB, gosec, Trivy 어댑터 | ✅ 실제 실행 | 모두 digest 고정이고 `--network none`이다. 설치·DB·의존성 단계만 네트워크를 쓴다 |
+| BenchmarkPython + Bandit T3/T2 | ✅ 실제 실행 (dev) | 1,230 케이스, 엄격 단서 0, 라인 불일치 0. Bandit CWE 대응표를 명시했다 |
+| SpotBugs+FSB on BenchmarkJava | ✅ 실제 실행 (dev) | 정제본을 javac로 컴파일했고 오류는 0이다. 이것이 정제 후 컴파일 검사를 겸한다. 정제 전후 결과 일치 검사는 아직 하지 않았다 |
+| 자체 Semgrep 규칙(Python, Go) | ✅ `semgrep --test` 통과 | 규칙 수가 적다(17, 8). 실제 OSS에서 Go SQL 규칙의 오탐을 찾아 고쳤다 |
+| 점수의 정확도 | ⚠️ 측정함, 결과 약함 | 벤치마크 AUC는 판정 없이 0.50/0.53, dev 판정 이력을 넣으면 0.72/0.85다 |
+| 실제 LLM, SCA 오라클(GHSA/OSV), 가까운 라인 구성적 세트, 사람 레이블 | ⬜ | v0.4로 미룸 |
+
 - `fp-llm-*`, `dd-llm-pair`, `dd-embed`, 응답 캐시, 비용·지연 계측, k=3 반복. 모델 선정과 단가·컷오프 기록, §7.3 비용 추정을 실측으로 갱신.
 - SCA: GHSA 스냅샷, alias 대칭화·폐포 오라클, OSV 범위 평가기, SCA 도구 3~4개 오프라인 스캔(DB 스냅샷 고정), `dd-tool-alias`, 버전 판정 오탐 오라클, `data-skew` 처리.
 - **DoD**: RQ2/RQ4 비교표(CI 포함), SCA dedup·FP 표, 캐시만으로 채점을 다시 실행하는 경로.
