@@ -265,6 +265,16 @@ uv run atb t1 run experiments/v0.2-t1-semgrep.yaml
 
 CodeQL 스캔은 이번 검증에서 다시 돌리지 않았다(v0.2에서 바뀌지 않았고 로컬 층 전용).
 
+**v0.3 리뷰 수정 후 재검증 (2026-12-03 02:52~02:58, 커밋 `c8a56d0`)**: 새 clone에서 다음 명령들이 모두 통과했다.
+- `uv tool install --constraints constraints.txt`, 전체 테스트 **169 passed**, 합성 샘플, CI의 트리아지 단계(재실행 바이트 동일, exit 0/1/2, `constraints.txt` = `uv.lock`), "내 데이터로 써 보기"
+- `scripts/real_world_validation.sh`: 위 "실사용 검증" 표와 같은 수
+- `gitleaks git`: 65 커밋, no leaks
+
+검토자가 쓴 실제 사례도 다시 돌렸다.
+- requests 2.31.0 → 2.32.3(`requests/` → `src/requests/` 이동): absent 9 → 0, 옮겨진 `auth.py`의 MD5 B324 3건은 `updated`("moved from requests/auth.py"), `--fail-on high` exit 1 → 0.
+- 같은 트리에 Ruff 0.17.6 `S` 규칙을 더함: 1,353건 → 681 이슈(672 병합), high 3 / medium 8 / low 670. 수정 전에는 병합 0이었고, 테스트 코드의 `assert`가 medium이었다.
+- `atb scan --tool semgrep --tree`(기본 규칙): 21 파일, 10건. 수정 전에는 0 파일이었다.
+
 ## 데이터, 도구, 라이선스
 
 저장소에 커밋된 데이터는 직접 만든 합성 샘플(`examples/sample/`, MIT)뿐이다. 그 안의 `t1/*.semgrep.sarif`는 실제 Semgrep CE가 그 합성 코드에서 낸 출력이다. 외부 데이터, 도구, 이미지, 의존성은 포함하지 않고 배포하지 않는다.
