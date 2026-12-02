@@ -151,9 +151,13 @@ def test_m02_ruff_and_bandit_merge_by_rule_equivalence_and_warn(tmp_path):
     repo = tmp_path / "proj"
     write(repo / "tests" / "test_a.py", ["import subprocess", "def f(x):", "    assert x",
                                          "    subprocess.call(x, shell=True)"])
+    # the real Ruff 0.17.6 shape: level "error" and problem.severity "error" on every rule
+    ruff_rules = [{"id": r, "defaultConfiguration": {"level": "error"},
+                   "properties": {"id": r, "kind": "flake8-bandit",
+                                  "problem.severity": "error"}} for r in ("S101", "S602")]
     ruff = sarif(tmp_path / "ruff.sarif", "ruff", [
         res("S101", RUFF_PREFIX + "tests/test_a.py", 3, level="error"),
-        res("S602", RUFF_PREFIX + "tests/test_a.py", 4, level="error")])
+        res("S602", RUFF_PREFIX + "tests/test_a.py", 4, level="error")], ruff_rules)
     bandit = sarif(tmp_path / "bandit.sarif", "Bandit", [
         res("B101", "tests/test_a.py", 3, cwe=[703], props={"issue_severity": "LOW"}),
         res("B602", "tests/test_a.py", 4, cwe=[78], props={"issue_severity": "HIGH"})])

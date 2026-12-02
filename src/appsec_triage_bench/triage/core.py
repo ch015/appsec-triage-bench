@@ -82,24 +82,24 @@ TOOL_SEVERITY = {"CRITICAL": 9.5, "HIGH": 7.5, "ERROR": 7.0, "MEDIUM": 5.0,
                  "UNKNOWN": 4.0}
 
 
-# Tools that write the same SARIF level on every result (Ruff 0.17: "error" for all), so
-# the level says nothing about severity.
+# Tools that write the same severity on every result, so it says nothing: Ruff 0.17.6
+# sets level "error" and rule property problem.severity "error" on every rule (its real
+# SARIF, checked 2026-12-03). Only a security-severity number would count for them.
 UNIFORM_LEVEL_TOOLS = {"ruff"}
 
 
 def item_severity(it: Item) -> tuple[float, str]:
     if it.security_severity is not None:
         return it.security_severity, f"{it.tool} security-severity {it.security_severity:g}"
+    if it.tool.lower() in UNIFORM_LEVEL_TOOLS:
+        return 4.0, f"{it.tool} sets the same severity on every result; unknown (4)"
     if it.tool_severity in TOOL_SEVERITY:
         return TOOL_SEVERITY[it.tool_severity], f"{it.tool} severity {it.tool_severity}"
-    if it.tool.lower() in UNIFORM_LEVEL_TOOLS:
-        return 4.0, f"{it.tool} sets the same level on every result; severity unknown (4)"
     return LEVEL_SEVERITY.get(it.level, 4.0), f"SARIF level {it.level}"
 
 
 def _known_severity(it: Item) -> bool:
-    return (it.security_severity is not None or it.tool_severity in TOOL_SEVERITY
-            or it.tool.lower() not in UNIFORM_LEVEL_TOOLS)
+    return it.security_severity is not None or it.tool.lower() not in UNIFORM_LEVEL_TOOLS
 
 
 def issue_severity(members) -> tuple[float, str]:
