@@ -1,0 +1,38 @@
+# Manual only: the real-tool validation (docs/real-world-validation.md) on a GitHub
+# runner. Heavy (downloads tools, the Trivy DB, three projects; runs containers), so it
+# never runs on push or pull request. Uses no secrets. Not yet run on GitHub.
+name: real-world-validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          version: "0.12.19"
+          python-version: "3.12"
+      - name: Install (locked)
+        run: uv sync --locked
+      - name: Scan three OSS projects at two commits and triage
+        run: scripts/real_world_validation.sh "$RUNNER_TEMP/rwv" "$RUNNER_TEMP/data"
+      - name: Summary
+        if: always()
+        run: |
+          for f in "$RUNNER_TEMP"/rwv/logs/triage-*.log; do echo "== $f"; cat "$f"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: real-world-validation
+          path: |
+            ${{ runner.temp }}/rwv/triage/
+            ${{ runner.temp }}/rwv/logs/

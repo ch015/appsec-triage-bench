@@ -55,7 +55,7 @@ gate --fail-on high (new): 4 breaching -> exit 1
 | 항목 | 내용 |
 |---|---|
 | 입력 | SARIF 2.1.0 여러 개(gzip 가능, 파일당 2 GiB 이하), `--repo` 소스 경로, 선택: `--baseline`(이전 `triage.json`), `--decisions`, `--kev`(CISA KEV JSON) |
-| 확인한 생산자 | Semgrep CE 1.186.0, Bandit 1.9.4, SpotBugs 4.10.5 + FSB 1.14.0, gosec 2.30.0, Trivy 0.77.0, CodeQL 2.27.6. 그 밖의 SARIF는 표준 필드로 읽는다 |
+| 확인한 생산자 | 실제 출력으로 확인: Semgrep CE 1.186.0, Bandit 1.9.4, SpotBugs 4.10.5 + FSB 1.14.0, gosec 2.30.0, Trivy 0.77.0. CodeQL SARIF는 같은 표준 필드로 읽지만 v0.3에서 트리아지로 돌려 보지는 않았다. 그 밖의 SARIF도 표준 필드로 읽는다 |
 | 중복 제거 | 같은 결과의 반복. 다른 도구의 결과는 같은 파일, ±3줄 안, 같은 CWE 계열이고 서로 가장 가까울 때 합친다. SCA는 취약점 ID, 패키지, 매니페스트 기준이다 |
 | 스캔 간 추적 | 줄 내용 기반 지문(`atb1:`)이라 위에 줄이 늘어도 유지된다. 상태는 `new`, `unchanged`, `updated`, `absent`(SARIF `baselineState`) |
 | 점수 | 우선순위와 오탐 가능성. 손으로 정한 가중치이고 학습 모델이 아니다. 모든 신호와 기여량을 기록한다 |

@@ -30,7 +30,10 @@ atb triage --sarif semgrep.sarif bandit.sarif trivy.sarif --repo . \
   | SpotBugs + Find Security Bugs | 4.10.5 + 1.14.0 | SAST | CWE relationships; `file:/` base URIs, package-relative paths |
   | gosec | 2.30.0 | SAST | severity, rule precision |
   | Trivy | 0.77.0 | SCA | `security-severity`, package / installed / fixed version from the message |
-  | CodeQL | 2.27.6 | SAST | `precision`, `security-severity`, `%SRCROOT%` (run on BenchmarkJava in v0.2) |
+
+  CodeQL output was **not** put through `atb triage` in v0.3. Its fields (`precision`,
+  `security-severity`, `%SRCROOT%`, CWE tags `external/cwe/cwe-089`) are read by the same
+  code as above; the benchmark normaliser read real CodeQL 2.27.6 output in v0.2.
 
 - `--repo DIR`: the checkout the SARIF refers to. Used to resolve paths, read the
   flagged line for fingerprints and suppression comments. Without it triage still
